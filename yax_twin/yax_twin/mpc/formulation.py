@@ -28,6 +28,7 @@ formulation — 실차 HyperMPC 의 OCP 정식화 (비용·정규항·제약) �
     입력     min_ws_ref ≤ ws_ref ≤ v_max,   |delta_ref| ≤ max_actual (0.378)
     트랙     n_lo ≤ n ≤ n_hi            (스테이지 1..N, L1+L2 슬랙: track_slack, ×0.1)
     헤딩 끝  (wall_heading > 0) 앞끝 n + Lf·sin μ, 뒤끝 n − Lr·sin μ 도 같은 경계
+    바퀴     −ws_dec_max·τ_ws ≤ ws_ref − ws ≤ ws_acc_max·τ_ws   (11-30: 감속 6 m/s², 가속 끔, τ 0.15)
     초기값   x_0 = x̂ (지금 상태, vx·ws 는 v_floor 이상)
 """
 from dataclasses import dataclass
@@ -54,6 +55,9 @@ class Formulation:
     ubu: np.ndarray
     cfg: dict
     n_bound_params: int
+    g_ws: object = None     # ws_ref − ws (바퀴 가감속 제약 식, 없으면 None)
+    lg_ws: float = -np.inf
+    ug_ws: float = np.inf
 
     def functions(self):
         """수치 계산용 casadi Function 묶음."""
@@ -62,6 +66,7 @@ class Formulation:
             l=cs.Function('l', [self.x, self.u, self.p], [self.stage_cost]),
             lN=cs.Function('lN', [self.x, self.p], [self.terminal_cost]),
             h=cs.Function('h', [self.x, self.p], [self.h]),
+            g_ws=(cs.Function('g_ws', [self.x, self.u], [self.g_ws]) if self.g_ws is not None else None),
         )
 
     @property
@@ -75,6 +80,8 @@ def default_cfg(car):
     a = car.actuators['mpc']
     c['steering_tau'] = a['steering_tau']
     c['wheel_speed_tau'] = a['wheel_speed_tau']
+    c['ws_acc_max'] = a.get('ws_acc_max', 0.0)
+    c['ws_dec_max'] = a.get('ws_dec_max', 0.0)
     c['max_steer_ref'] = car.steering['max_actual']
     c['mass'], c['L'], c['g'] = car.mass, car.L, car.g
     c['rear_slip_fix'] = car.rear_slip_fix
@@ -121,11 +128,21 @@ def build(car, **overrides):
             rows += [hf - pb[2], pb[3] - hf, hr - pb[4], pb[5] - hr]
     h = cs.vertcat(*rows) if rows else cs.MX.zeros(0)
 
+    # ── 바퀴 가감속 한계 (offline_ocp ws_acc_max/ws_dec_max, 스테이지 0..N-1, 하드) ──
+    #    ws' = (ws_ref − ws)/τ ∈ [−a_dec, a_acc]  ⇔  −a_dec·τ ≤ ws_ref − ws ≤ a_acc·τ
+    tau = cfg['wheel_speed_tau']
+    a_acc, a_dec = cfg.get('ws_acc_max', 0.0), cfg.get('ws_dec_max', 0.0)
+    g_ws, lg, ug = None, -np.inf, np.inf
+    if a_acc > 0 or a_dec > 0:
+        g_ws = ws_ref - ws
+        lg = -a_dec * tau if a_dec > 0 else -np.inf
+        ug = a_acc * tau if a_acc > 0 else np.inf
+
     return Formulation(
         x=x, u=u, p=p, f_expl=f, stage_cost=stage, terminal_cost=terminal, h=h, nh=len(rows),
         lbu=np.array([cfg['min_ws_ref'], -cfg['max_steer_ref']]),
         ubu=np.array([cfg['v_max'], cfg['max_steer_ref']]),
-        cfg=cfg, n_bound_params=nb)
+        cfg=cfg, n_bound_params=nb, g_ws=g_ws, lg_ws=lg, ug_ws=ug)
 
 
 # ──────────────────────────────────────────────────────────────────────────

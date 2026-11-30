@@ -57,6 +57,12 @@ class IpoptMPC:
                 xn = xn + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
             opti.subject_to(X[:, k + 1] == xn)
             opti.subject_to(opti.bounded(form.lbu, uk, form.ubu))
+            if self.fn['g_ws'] is not None:
+                gk = self.fn['g_ws'](xk, uk)
+                if np.isfinite(form.lg_ws):
+                    opti.subject_to(gk >= form.lg_ws)
+                if np.isfinite(form.ug_ws):
+                    opti.subject_to(gk <= form.ug_ws)
             if nh:
                 # 스테이지 1..N 경계, 슬랙 L1 + 0.1·L2 (acados zl/Zl 와 같은 무게)
                 sk = Sl[:, k]
