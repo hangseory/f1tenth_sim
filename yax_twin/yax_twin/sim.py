@@ -12,7 +12,8 @@ sim — 디지털 트윈 '차' (plant). 명령을 받아 dt 만큼 적분한다.
   같다  · 몸체 동역학·Frenet 식 (dynamics.frenet_rhs), RK4, 구간당 16 하위 스텝
         · actuator='mpc' 면 OCP 가 믿는 1차 지연 (τ_δ 0.13, τ_ws 0.40) 그대로 → 모델 오차 0 인 차
   더함  · actuator='measured' (기본): 11-26 실측 서보 = 순수 지연 0.05 s + 각속도 상한 2.2 rad/s,
-          바퀴 = 1차 τ 0.40 (+ 선택: 가감속 상한, 지연). MPC 모델과 일부러 다르다 (= 실차 갭).
+          바퀴 = VESC 11-30 땅 위 1차 τ 0.15 + 가감속 ±8 m/s² + 속도 비율 1.04 (명령보다 4 % 빠름).
+          MPC 모델과 일부러 다르다 (= 실차 갭).
         · 저속 섞기: vx < v_blend[1] 에서 운동학 모델과 섞는다. 저자 슬립 식은 vx → 0 에서
           강성이 ~200/vx 1/s 로 커져 정지·출발을 적분할 수 없다 (실차 MPC 는 v_floor 0.25 로 피한다).
           ★ 이 구간은 동정한 값이 아니다 — 출발/정지를 '돌아가게' 하는 장치다. 연구 결과를
@@ -51,12 +52,14 @@ class Plant:
         self.max_delta = car.steering['max_actual']
 
         a = car.actuators['mpc'] if actuator == 'mpc' else car.actuators['measured']
+        self.ws_scale = 1.0
         if actuator == 'mpc':
             self.steer_delay, self.steer_rate = 0.0, np.inf
             self.steer_tau = a['steering_tau']
             self.ws_tau, self.ws_delay = a['wheel_speed_tau'], 0.0
-            self.ws_acc = self.ws_dec = 0.0
+            self.ws_acc, self.ws_dec = a.get('ws_acc_max', 0.0), a.get('ws_dec_max', 0.0)
         else:
+            self.ws_scale = a.get('wheel_speed_scale', 1.0)
             self.steer_delay = a['steer_delay']
             self.steer_rate = a['steer_rate_limit'] or np.inf
             self.steer_tau = max(a.get('steer_tau', 0.0), 0.005)    # 0 이면 사실상 즉시 (5 ms)
@@ -133,7 +136,7 @@ class Plant:
         vxd, vyd, rd = w * dyn + (1.0 - w) * kin
 
         # 액추에이터
-        ws_d = (u[0] - ws) / self.ws_tau
+        ws_d = (u[0] * self.ws_scale - ws) / self.ws_tau
         if self.ws_acc > 0:
             ws_d = min(ws_d, self.ws_acc)
         if self.ws_dec > 0:
