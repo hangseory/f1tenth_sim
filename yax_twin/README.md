@@ -16,7 +16,7 @@ python3 examples/run_mpc_lap.py --track o_track --out lap.png
 |---|---|
 | `yax_twin/config/car.yaml` | **파라미터 전부 한 곳** — 기구·질량(실측), Pacejka 타이어(동정 H, Cx≤1, Dx×0.45), 조향 맵, 액추에이터 실측, OCP 가중치 |
 | `yax_twin/dynamics.py` | ODE. numpy·CasADi 공용 한 식. 9상태 Frenet(OCP와 동일) / 8상태 전역 좌표 |
-| `yax_twin/sim.py` | `Plant` — RK4 16 하위스텝. `actuator='mpc'`(MPC가 믿는 1차 지연) / `'measured'`(11-26 실측 서보: 지연 0.05 s + 2.2 rad/s 상한) |
+| `yax_twin/sim.py` | `Plant` — RK4 16 하위스텝. `actuator='mpc'`(MPC가 믿는 1차 지연) / `'measured'`(서보 지연 0.05 s + 2.2 rad/s 상한, 바퀴 VESC 11-30 τ 0.15·±8 m/s²·속도 ×1.04) |
 | `yax_twin/mpc/formulation.py` | OCP 비용·정규항·제약 (CasADi 식, 솔버 무관) |
 | `yax_twin/mpc/ipopt_mpc.py` | 위 식을 IPOPT로 푸는 참조 MPC (teacher / 데이터 생성용, 스텝당 ~0.35 s) |
 | `yax_twin/env.py` | Gymnasium `YaxRace-v0`. 관측 `state`(teacher) / `lidar`(student) / `both`, 도메인 랜덤화 |
@@ -40,7 +40,7 @@ Frenet     ṡ = (vx cosμ − vy sinμ)/(1 − nκ),  ṅ = vx sinμ + vy cosμ
            κ_f = (ws − v_f)/v_f,  v_f = vx cosδ + (vy + lr r) sinδ,   κ_r = (ws − vx)/vx
 타이어     결합 슬립 Pacejka (Sx_p, Alpha_p, B, C, D, E 앞/뒤 각 10개),  F = Fz·friction·f(α, κ)
            Fz_f = m g lr/L,  Fz_r = m g lf/L
-액추에이터 ẇs = (ws_ref − ws)/τ_ws,  δ̇ = (δ_ref − δ)/τ_δ        (MPC: τ_δ 0.13, τ_ws 0.40)
+액추에이터 ẇs = (ws_ref − ws)/τ_ws,  δ̇ = (δ_ref − δ)/τ_δ        (MPC: τ_δ 0.13, τ_ws 0.15 — VESC 11-30)
 ```
 
 저자 `casadi_car_model_naive.py`와 같은 식이다. 바뀐 점은 질량을 하드코딩 5.1 대신 인자로 받는 것(실차 코드의 `scale_for_mass`와 수학적으로 같음)과 `sqrt(·+1e-12)` 가드 두 가지다.
@@ -53,7 +53,7 @@ Frenet     ṡ = (vx cosμ − vy sinμ)/(1 − nκ),  ṅ = vx sinμ + vy cosμ
 ℓ_N = q_e(−s + q_β(…)² + q_n n² + q_μ μ² + q_slip(…)² + q_μe μ²)
 β_kin = atan(δ·0.15/0.33) (저자 하드코딩), β_dyn = atan(vy/vx)
 q_n 0.02, q_μ 0.002, q_μe 5, q_β 1, q_slip 0.1, q_speed 2, q_δ 3 (저자 2)
-제약: 0.01 ≤ ws_ref ≤ v_max, |δ_ref| ≤ 0.378,  n_lo(s) ≤ n ≤ n_hi(s) (벽 − wall_margin, L1 슬랙 1000)
+제약: 0.01 ≤ ws_ref ≤ v_max, |δ_ref| ≤ 0.378,  −6·τ_ws ≤ ws_ref − ws (바퀴 감속 ≤ 6 m/s²),  n_lo(s) ≤ n ≤ n_hi(s) (벽 − wall_margin, L1 슬랙 1000)
 N 60, dt 0.033, 구간당 RK4 4회, vx·ws ≥ 0.25 (v_floor)
 ```
 
