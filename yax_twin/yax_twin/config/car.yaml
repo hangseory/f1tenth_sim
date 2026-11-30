@@ -53,17 +53,23 @@ steering:
 #  measured : 2026-11-26 실측에 가장 잘 맞는 모델. 시뮬 '차' (plant) 기본값.
 #             MPC 와 plant 를 다르게 두는 것 자체가 sim2real 갭 재현이다.
 actuators:
-  mpc:
+  #  ★ 2026-11-30 VESC 설정 변경 (docs/vesc6_f1tenth_1130.xml): 속도 PID kp 0.003→0.006, ki 0.0002→0.002,
+  #    s_pid_ramp_erpms_s 25000→50000. 바퀴가 2~3배 빨라졌다. 아래는 11-30 값 (괄호 = 11-24 VESC 때 값).
+  mpc:                          # race.yaml 11-30
     steering_tau: 0.13          # 1차 시정수 s (계단 40회 맞춤)
-    wheel_speed_tau: 0.40       # 1차 시정수 s (땅 위, VESC 제동 켬)
-  measured:
-    steer_delay: 0.05           # [실측] 순수 지연 40~60 ms (거치대 서보 계단, rms 16.7 mrad)
-    steer_rate_limit: 2.2       # [실측] 각속도 상한 2.0~2.5 rad/s
+    wheel_speed_tau: 0.15       # 1차 시정수 s (전 0.40)
+    ws_acc_max: 0.0             # 바퀴 가속 한계 m/s² (0 = 끔) — OCP 선형 제약 ws_ref − ws ≤ a·τ
+    ws_dec_max: 6.0             # 바퀴 감속 한계 m/s² (전 2.5) — 땅 위 감속 중앙 −4.3, p10 −9.0
+  measured:                     # 메인 PC v2 시뮬 '차' 와 같은 11-30 땅 위 모델
+    steer_delay: 0.05           # [실측] 순수 지연 40~60 ms (거치대 서보 계단 11-26, rms 16.7 mrad)
+    steer_rate_limit: 2.2       # [실측] 각속도 상한 2.0~2.5 rad/s  (메인 PC v2 는 20 ms + 2.5 rad/s 사용)
     steer_tau: 0.0              # 순수지연+상한 모델엔 1차 지연 없음
-    wheel_delay: 0.0            # 땅 위 1차 모델엔 따로 두지 않았다 (거치대 80~120 ms)
-    wheel_speed_tau: 0.40       # [실측] 땅 위 1차 τ (O자 4 주행, RMSE 0.106 m/s)
-    wheel_acc_max: 0.0          # 0 = 끔. 상한형 대안: τ 0.25 + 가속 ≤ 2.0 + 감속 ≤ 3.75 m/s²
-    wheel_dec_max: 0.0
+    wheel_delay: 0.0
+    wheel_speed_tau: 0.15       # [실측] 11-30 땅 위 1차 τ (O자 v4.0·4.8, 창 58개, RMSE 0.171) (전 0.40)
+    wheel_acc_max: 8.0          # [실측] 1차+상한 맞춤 ±8 m/s² (전 0 = 끔)
+    wheel_dec_max: 8.0
+    wheel_speed_scale: 1.04     # [실측] 정상상태 실제 속도 / 명령 1.034~1.045 (전 ≈1.01). ki ×10 으로
+                                #   PID 정상상태 부족이 없어져 erpm 환산 오차(+4.4 %)가 드러났다
 
 # ── 시스템 지연 (젯슨 실측, data/timing/jetson_mocap_20261110.json) ────────
 timing:
@@ -78,7 +84,8 @@ ocp:
   dt: 0.033
   rk_steps: 4                   # 구간당 RK4. 1 이면 저속에서 적분 발산
   v_floor: 0.25                 # OCP 상태 vx·ws 하한 (슬립 분모 보호)
-  v_max: 0.7                    # 첫 주행 안전값. 연구실 O자 트랙은 3.0 까지 달렸다
+  v_max: 0.7                    # 첫 주행 안전값. 하드웨어 상한 5.96 (11-30 vesc speed_max ±28500 ERPM)
+                                #   11-30 O자 실차 v4.0 랩 5.10~6.07. τ 0.15 MPC 는 시뮬에서 v ≥ 3.5 부터 길 밖
   min_ws_ref: 0.01
   # 비용 가중치 — 저자 config_car.yaml 이름 그대로, q_delta 만 우리 실차 값
   q_n: 0.02                     # 횡편차²
