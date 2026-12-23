@@ -3,7 +3,7 @@ lidar — 트랙 벽에 쏘는 2D 라이다 (실차 Hokuyo UST-10LX 기본값).
 
   실차: 270°, 0.25° 간격 (1081 빔), 40 Hz, 0.06~10 m, 정확도 ±40 mm (제조사 사양)
         장착 위치 base_link(뒤축 중심) 앞 0.27 m (mlcs_mpc lidar_obstacles.py 의 laser_xy_yaw)
-        → 무게중심 기준 0.27 − lr = 0.1163 m 앞
+        → 무게중심 기준 0.27 − lr = 0.11384 m 앞
 
   벽 = 트랙 선에서 왼쪽 w_left, 오른쪽 w_right 떨어진 폴리라인 (w_* 열이 없으면 track_width/2).
   ★ 실제 경기장 벽 모양·재질·반사 없음, 상대 차 없음. E2E 학생 입력의 '기하' 만 맞춘다.
@@ -13,14 +13,20 @@ lidar — 트랙 벽에 쏘는 2D 라이다 (실차 Hokuyo UST-10LX 기본값).
 """
 import numpy as np
 
+from .params import load_car
+
 
 class Lidar:
     def __init__(self, track, n_beams=1081, fov_deg=270.0, range_min=0.06, range_max=10.0,
-                 mount_x=None, lr=0.1537, noise_std=0.0, wall_offset=0.0, rng=None):
+                 mount_x=None, lr=None, noise_std=0.0, wall_offset=0.0, rng=None, car=None):
         self.track = track
         self.angles = np.deg2rad(np.linspace(-fov_deg / 2, fov_deg / 2, n_beams))
         self.range_min, self.range_max = range_min, range_max
-        self.mount_x = (0.27 - lr) if mount_x is None else mount_x
+        car = car or load_car()
+        lidar = car.raw.get('lidar', {})
+        lr = car.param('lr') if lr is None else lr
+        self.mount_x = lidar.get('x_from_rear', 0.27) - lr if mount_x is None else mount_x
+        self.mount_y = lidar.get('y', 0.0)
         self.noise_std = noise_std
         self.rng = rng or np.random.default_rng()
         self.segs = self._walls(wall_offset)
@@ -37,8 +43,8 @@ class Lidar:
         return np.vstack(segs)
 
     def scan(self, X, Y, psi):
-        ox = X + self.mount_x * np.cos(psi)
-        oy = Y + self.mount_x * np.sin(psi)
+        ox = X + self.mount_x * np.cos(psi) - self.mount_y * np.sin(psi)
+        oy = Y + self.mount_x * np.sin(psi) + self.mount_y * np.cos(psi)
         a = psi + self.angles
         dx, dy = np.cos(a)[:, None], np.sin(a)[:, None]          # (B,1)
         x0, y0, x1, y1 = (self.segs[:, i][None, :] for i in range(4))

@@ -12,7 +12,7 @@ formulation — 실차 HyperMPC 의 OCP 정식화 (비용·정규항·제약) �
 ■ 스테이지 비용 (저자 casadi_car_model.py, cost='author')
 
     ℓ = −s                                           진행 (종단까지 합쳐 '멀리 가라')
-        + q_beta · (β_kin − β_dyn)²                  정규항 ① 슬립각: β_kin = atan(δ·0.15/0.33), β_dyn = atan(vy/vx)
+        + q_beta · (β_kin − β_dyn)²                  정규항 ① 슬립각: β_kin = atan(δ·lr/L), β_dyn = atan(vy/vx)
         + q_n · n² + q_mu · mu²                      선 근처·정렬 (작은 값, 사실상 정규항)
         + q_slip · (ws − vx)²                        정규항 ② 슬립률 — 바퀴가 차체보다 너무 빨리/느리게 돌지 않게
         [+ 배리어(w − n) + 배리어(w + n)]            track_hard=false 일 때만, 배리어(h) = log(1 + e^(−λh))
@@ -21,7 +21,7 @@ formulation — 실차 HyperMPC 의 OCP 정식화 (비용·정규항·제약) �
     ℓ_N = q_e_scaler · (공통항 + q_mu_e · mu²)
 
   ★ −s 는 '절대 진행거리' 라 매 주기 x0 의 s 를 0 근처로 두고 푸는 것이 실차 방식이다 (값만 이동, 해 같음).
-  ★ β_kin 의 0.15/0.33 은 저자 차의 lr/L 하드코딩이다. 실차 코드도 그대로 쓴다 (우리 lr/L = 0.466 과 다름).
+  ★ β_kin 은 차량 파라미터의 lr/L 비율을 사용한다.
 
 ■ 제약
 
@@ -106,7 +106,7 @@ def build(car, **overrides):
                      cfg['L'], cfg['g'], cfg['rear_slip_fix'])
 
     # ── 비용 ──
-    beta_kin = cs.atan(delta * 0.15 / 0.33)
+    beta_kin = cs.atan(delta * p_dyn[1] / cfg['L'])
     beta_dyn = cs.atan(vy / vx)
     common = (-s + cfg['q_beta'] * (beta_kin - beta_dyn) ** 2
               + cfg['q_n'] * n ** 2 + cfg['q_mu'] * mu ** 2

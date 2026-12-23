@@ -39,7 +39,7 @@ def main():
     ap.add_argument('--laps', type=float, default=1.0, help='에피소드당 바퀴 수')
     ap.add_argument('--v-max', type=float, default=2.0)
     ap.add_argument('--wall-margin', type=float, default=0.16,
-                    help='MPC 경계 여유 (벽 − 이 값). env 충돌 기준(반폭 0.135) 보다 커야 한다. 대회장 실차 0.22')
+                    help='MPC 경계 여유 (벽 − 이 값). env 충돌 기준(차량 반폭) 보다 커야 한다.')
     ap.add_argument('--N', type=int, default=40)
     ap.add_argument('--domain-rand', action='store_true')
     ap.add_argument('--exec-noise', type=float, default=0.0, help='실행 행동 노이즈 σ (정규화 단위)')

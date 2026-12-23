@@ -12,8 +12,11 @@ from yax_twin import load_car, Plant, Track, available_tracks, dynamics as D  # 
 def test_params_loaded():
     car = load_car()
     assert car.p_dyn.shape == (30,)
-    assert abs(car.mass - 3.284) < 1e-9
-    assert abs(car.param('lr') + (car.L - car.param('lr')) - car.L) < 1e-12
+    assert car.mass == 2.750 and car.L == 0.320
+    g = car.raw['geometry']
+    assert car.param('lr') == g['lr'] == 0.15616
+    assert g['lf'] + g['lr'] == pytest.approx(car.L)
+    assert g['front_overhang'] + car.L + g['rear_overhang'] == pytest.approx(g['vehicle_length'])
     c2 = car.with_overrides(friction=0.5, I_z=0.2, **{'ocp.q_delta': 2.0})
     assert c2.friction == 0.5 and c2.param('I_z') == 0.2 and c2.ocp['q_delta'] == 2.0
     assert car.friction == 0.41          # 원본은 그대로
@@ -48,6 +51,9 @@ def test_steady_circle_close_to_kinematic():
 @pytest.mark.parametrize('actuator', ['mpc', 'measured'])
 def test_lap_from_rest(actuator):
     car = load_car()
+    # Preserve the original 330 mm YAX feedback regression with its original geometry.
+    car = car.with_overrides(mass=3.284, lr=0.1537, **{'geometry.wheelbase': 0.33,
+                             'geometry.lf': 0.1763, 'geometry.lr': 0.1537})
     tr = Track.load('o_track')
     pl = Plant(car, frame='frenet', track=tr, actuator=actuator)
     x = pl.reset(s=0.0, vx=0.0)
@@ -56,6 +62,24 @@ def test_lap_from_rest(actuator):
         x = pl.step([2.0, np.arctan(car.L * k) - 1.2 * x[1] - 0.9 * x[2]])
         assert np.all(np.isfinite(x))
         assert abs(x[1]) < 0.15
+    assert x[0] > tr.length
+
+
+@pytest.mark.parametrize('actuator', ['mpc', 'measured'])
+def test_our_car_clearance(actuator):
+    from yax_twin.env import YaxRaceEnv
+    env = YaxRaceEnv(start='fixed', actuator=actuator, obs='lidar')
+    env.reset(options={'s': 0.0, 'vx': 0.0})
+    assert env.crash_margin == 0.14
+    assert env.lidar.mount_x == pytest.approx(0.11384)
+    pl, tr = env.plant, env.track
+    x = pl.x
+    # One wheelbase of preview, feedback tuned for the shorter vehicle.
+    for _ in range(260):
+        k = tr.kappa_at(x[0] + pl.L)
+        x = pl.step([2.0, np.arctan(pl.L * k) - x[1] - x[2]])
+        lo, hi = tr.bounds_at(x[0], env.crash_margin)
+        assert np.all(np.isfinite(x)) and lo < x[1] < hi
     assert x[0] > tr.length
 
 

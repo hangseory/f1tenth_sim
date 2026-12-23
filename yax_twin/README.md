@@ -1,4 +1,7 @@
-# yax_twin — YAX 1호차 디지털 트윈
+# yax_twin — 우리 차량용 F1TENTH 시뮬레이터
+
+기본 차량은 2.750 kg, 휠베이스 0.320 m, 전폭 0.280 m다. 실차 기록은 [저장소 안내](../README.md)를 참고한다.
+아래 원본 실험 수치와 동정 계수는 YAX 1호차의 기록이다. 우리 차량의 주행 성능은 아직 검증하지 않았다.
 
 실차 HyperMPC 스택(`jjujjujjuny/mlcs_mpc` @ `3548bcc`)에서 **차량 ODE·동정 파라미터·MPC 정식화**만 뽑아 ROS 없이 돌게 만든 패키지.
 목적: 트윈에서 teacher(MPC / RL)를 만들고 → teacher 주행 데이터로 E2E student 학습.
@@ -20,7 +23,7 @@ python3 examples/run_mpc_lap.py --track o_track --out lap.png
 | `yax_twin/mpc/formulation.py` | OCP 비용·정규항·제약 (CasADi 식, 솔버 무관) |
 | `yax_twin/mpc/ipopt_mpc.py` | 위 식을 IPOPT로 푸는 참조 MPC (teacher / 데이터 생성용, 스텝당 ~0.35 s) |
 | `yax_twin/env.py` | Gymnasium `YaxRace-v0`. 관측 `state`(teacher) / `lidar`(student) / `both`, 도메인 랜덤화 |
-| `yax_twin/lidar.py` | 트랙 벽 레이캐스트, UST-10LX (270°, 1081빔, CoG 앞 0.116 m) |
+| `yax_twin/lidar.py` | 트랙 벽 레이캐스트, UST-10LX (270°, 1081빔, CoG 앞 0.11384 m) |
 | `yax_twin/track.py` | 트랙 + Frenet 변환 (`hmpc_core.Track` 그대로) |
 | `yax_twin/hyper.py`, `hyper/*.npz` | HyperPM 시변 파라미터 네트워크 (numpy 추론, 원본 그대로) |
 | `tracks/` | o_track(연구실 O자), s_track, 1108_7_track_mocap(로비), comp1_track(대회장), biglab |
@@ -51,7 +54,7 @@ Frenet     ṡ = (vx cosμ − vy sinμ)/(1 − nκ),  ṅ = vx sinμ + vy cosμ
 ℓ   = −s + q_β(β_kin − β_dyn)² + q_n n² + q_μ μ² + q_slip(ws − vx)²      ← 진행 + 정규항
         + q_speed(ws_ref − ws)² + q_δ(δ_ref − δ)²                        ← 명령 변화 정규항
 ℓ_N = q_e(−s + q_β(…)² + q_n n² + q_μ μ² + q_slip(…)² + q_μe μ²)
-β_kin = atan(δ·0.15/0.33) (저자 하드코딩), β_dyn = atan(vy/vx)
+β_kin = atan(δ·lr/L), β_dyn = atan(vy/vx)
 q_n 0.02, q_μ 0.002, q_μe 5, q_β 1, q_slip 0.1, q_speed 2, q_δ 3 (저자 2)
 제약: 0.01 ≤ ws_ref ≤ v_max, |δ_ref| ≤ 0.378,  −6·τ_ws ≤ ws_ref − ws (바퀴 감속 ≤ 6 m/s²),  n_lo(s) ≤ n ≤ n_hi(s) (벽 − wall_margin, L1 슬랙 1000)
 N 60, dt 0.033, 구간당 RK4 4회, vx·ws ≥ 0.25 (v_floor)

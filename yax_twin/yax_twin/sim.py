@@ -10,7 +10,7 @@ sim — 디지털 트윈 '차' (plant). 명령을 받아 dt 만큼 적분한다.
 ■ 실차 코드 make_plant (offline_ocp.py) 와 같은 것 / 다른 것
 
   같다  · 몸체 동역학·Frenet 식 (dynamics.frenet_rhs), RK4, 구간당 16 하위 스텝
-        · actuator='mpc' 면 OCP 가 믿는 1차 지연 (τ_δ 0.13, τ_ws 0.40) 그대로 → 모델 오차 0 인 차
+        · actuator='mpc' 면 OCP의 1차 지연 (τ_δ 0.13, τ_ws 0.15) 사용
   더함  · actuator='measured' (기본): 11-26 실측 서보 = 순수 지연 0.05 s + 각속도 상한 2.2 rad/s,
           바퀴 = VESC 11-30 땅 위 1차 τ 0.15 + 가감속 ±8 m/s² + 속도 비율 1.04 (명령보다 4 % 빠름).
           MPC 모델과 일부러 다르다 (= 실차 갭).

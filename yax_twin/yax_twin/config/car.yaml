@@ -1,5 +1,7 @@
 # ═══════════════════════════════════════════════════════════════════════
-#  YAX 1호차 (MLCS F1TENTH) 디지털 트윈 파라미터 — 한 파일에 모았다
+#  우리 F1TENTH 차량. 길이는 m, 질량은 kg, 각도는 rad.
+#  geometry, mass, lidar, wheels는 우리 차. 아래 타이어·마찰·관성·항력·조향·구동계와
+#  제어기 설정은 YAX 1호차의 초기 추정값이며 우리 차에서 동정하지 않았다.
 #
 #  출처: jjujjujjuny/mlcs_mpc @ 3548bcc (2026-11-27)
 #    · 기구/질량         src/mlcs_mpc/config/vehicle.yaml
@@ -10,16 +12,29 @@
 # ═══════════════════════════════════════════════════════════════════════
 
 geometry:
-  wheelbase: 0.33         # [실측] L, 앞축~뒤축
-  lf: 0.1763              # [실측] 무게중심~앞축 (축 하중 1529 / 1753 g 에서)
-  lr: 0.1537              # [실측] 무게중심~뒤축 (lf + lr = L)
-  track_width: 0.23       # [실측] 좌우 바퀴 중심 간
-  vehicle_width: 0.27     # [실측] 바퀴 바깥 전폭
-  vehicle_length: 0.505   # [실측] 전장
-  front_overhang: 0.10    # [실측] 앞축~앞범퍼
-  rear_overhang: 0.075    # [실측] 뒤축~뒷범퍼
+  wheelbase: 0.320
+  lf: 0.16384             # 전/후 1323/1388 g 비율로 추정 (합이 총질량보다 39 g 작음)
+  lr: &lr 0.15616
+  track_width: 0.230      # 앞뒤 동일
+  vehicle_width: 0.280
+  vehicle_length: 0.485
+  vehicle_height: 0.165
+  front_overhang: 0.110
+  rear_overhang: 0.055    # 전장 - 휠베이스 - 앞 오버행
 
-mass: 3.284               # [실측] kg, 라이다 포함 (2026-11-05)
+mass: 2.750
+lidar:
+  model: Hokuyo UST-10LX
+  x_from_rear: 0.270
+  y: 0.0
+  height: 0.155
+wheels:
+  width: 0.04318
+  diameter: 0.105
+  loaded_radius: 0.056    # 외경/2보다 큼. 재측정 전까지 속도 환산에 쓰지 않음
+  radius_verified: false
+
+# 여기부터 YAX 기준값. 별도 실차 보정 전에는 시뮬레이션용으로만 사용한다.
 friction: 0.41            # [실측] 횡방향 운동 마찰 (저울로 밀어서). 동역학 상태 x[6] 의 값
 g: 9.81
 
@@ -29,7 +44,7 @@ g: 9.81
 #  ★ I_z, Cd 는 실제 질량 기준이다 (저자 코드의 5.1 kg 환산은 여기서 하지 않는다 — dynamics.py 는 m 을 직접 쓴다).
 #  ★ I_e, K_fi, b1, b0, R 은 이 모델에서 안 쓰인다 (자리만 맞춤).
 vehicle_params:   # I_z, lr, Cd0, Cd2, Cd1, I_e, K_fi, b1, b0, R
-  [0.1439, 0.1537, 0.0041, 0.0879, 0.0473, 0.2200, 0.9062, 0.3263, 0.5251, 0.0597]
+  [0.1439, *lr, 0.0041, 0.0879, 0.0473, 0.2200, 0.9062, 0.3263, 0.5251, 0.0597]
 tire_front:       # Sx_p, Alpha_p, By, Cy, Dy, Ey, Bx, Cx, Dx, Ex
   [0.0629, 1.8213, 0.2746, 0.7151, 1.2219, 0.1049, 4.5620, 1.0, 1.2674, 1.3020]
 tire_rear:
@@ -104,4 +119,4 @@ ocp:
   wall_margin: 0.22             # 대회장 값. 연구실 O자 트랙(폭 0.5)은 0.10
   track_width_fixed: 0.12       # track_bounds: fixed 일 때 반폭
   wall_heading: 0.0             # >0 이면 차체 앞끝(무게중심에서 m)도 경계 안에 (우리 차 0.30)
-  wall_heading_r: 0.25
+  wall_heading_r: 0.21116  # lr + rear_overhang

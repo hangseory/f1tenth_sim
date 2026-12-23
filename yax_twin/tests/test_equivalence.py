@@ -83,7 +83,7 @@ def test_body_matches_author():
     worst = 0.0
     for vx, vy, r, fr, ws, de in zip(*random_states(rng)):
         a = np.array(dyn([vx, vy, r, fr], [ws, de], p_auth)).ravel()[:3]
-        b = np.array(D.body_dynamics(vx, vy, r, fr, ws, de, p, car.mass))
+        b = np.array(D.body_dynamics(vx, vy, r, fr, ws, de, p, car.mass, L=0.33))
         worst = max(worst, float(np.max(np.abs(a - b) / (1 + np.abs(a)))))
     print('최대 상대오차', worst)
     assert worst < 1e-9
@@ -108,7 +108,7 @@ def test_frenet_matches_offline_ocp():
         u = np.array([rng.uniform(0, 5), rng.uniform(-0.4, 0.4)])
         kap = rng.uniform(-1.5, 1.5)
         ref = np.array(f(x, u, np.r_[p, kap])).ravel()
-        mine = D.frenet_rhs(x, u, p, kap, car.mass, a['steering_tau'], a['wheel_speed_tau'])
+        mine = D.frenet_rhs(x, u, p, kap, car.mass, a['steering_tau'], a['wheel_speed_tau'], L=0.33)
         worst = max(worst, float(np.max(np.abs(ref - mine) / (1 + np.abs(ref)))))
     print('최대 상대오차', worst)
     assert worst < 1e-9

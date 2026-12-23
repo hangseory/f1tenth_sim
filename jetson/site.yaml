@@ -1,0 +1,17 @@
+# 필요할 때 site.local.yaml로 복사해 젯슨별로 수정. 길이 m, 각도 rad.
+topics:
+  pose: /car/pose                    # geometry_msgs/PoseStamped
+  cmd: /ackermann_cmd                # 최종 mux 출력, AckermannDriveStamped
+  vesc: /sensors/core                # vesc_msgs/VescStateStamped
+  servo: /commands/servo/position    # std_msgs/Float64
+# yaw = Motive yaw + yaw_offset. 회전 보정 후 차체 x 전방, y 왼쪽.
+# 피벗이 앞축 중앙이면 offset_x = -0.320, 뒤축 중앙이면 0.0
+marker_to_rear:
+  offset_x: 0.0
+  offset_y: 0.0
+  yaw_offset: 0.0
+marker_verified: false
+max_age_s: 0.2                       # 오래된 명령, VESC 및 서보 데이터는 공란 처리
+erpm_per_mps: null                   # 우리 차의 speed_to_erpm_gain 확인 후 입력
+erpm_offset: 0.0
+output_dir: ~/f1tenth_sysid

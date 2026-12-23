@@ -27,6 +27,10 @@ import math
 
 import numpy as np
 
+from .params import load_car
+
+DEFAULT_WHEELBASE = load_car().L
+
 SLIP_EPS = 1e-12    # 합성 슬립 sqrt 안 (실차 SafeSqrt 와 같은 값)
 DIV_EPS = 1e-6      # 슬립 분모 (저자 eps)
 
@@ -95,7 +99,7 @@ def pacejka_combined(alpha_rad, kappa_slip, t, ops=NP):
     return Fx, -Fy
 
 
-def tire_quantities(vx, vy, r, friction, ws, delta, p, mass, L=0.33, g=9.81,
+def tire_quantities(vx, vy, r, friction, ws, delta, p, mass, L=DEFAULT_WHEELBASE, g=9.81,
                     rear_slip_fix=False, ops=None):
     """슬립각·슬립률·타이어 힘. 진단·보상 설계에 쓴다.
 
@@ -126,7 +130,7 @@ def tire_quantities(vx, vy, r, friction, ws, delta, p, mass, L=0.33, g=9.81,
                 Fxr=Fz_r * fxr * friction, Fyr=Fz_r * fyr * friction, F_drag=F_drag)
 
 
-def body_dynamics(vx, vy, r, friction, ws, delta, p, mass, L=0.33, g=9.81,
+def body_dynamics(vx, vy, r, friction, ws, delta, p, mass, L=DEFAULT_WHEELBASE, g=9.81,
                   rear_slip_fix=False, ops=None):
     """(vx_dot, vy_dot, r_dot). 단일 트랙, 무게중심 기준. ws·delta 는 액추에이터 '상태'."""
     ops = ops or ops_for(vx, vy, r, ws, delta, p)
@@ -144,7 +148,7 @@ def body_dynamics(vx, vy, r, friction, ws, delta, p, mass, L=0.33, g=9.81,
 # ──────────────────────────────────────────────────────────────────────────
 #  전체 ODE
 # ──────────────────────────────────────────────────────────────────────────
-def frenet_rhs(x, u, p, kappa, mass, steering_tau, wheel_speed_tau, L=0.33, g=9.81,
+def frenet_rhs(x, u, p, kappa, mass, steering_tau, wheel_speed_tau, L=DEFAULT_WHEELBASE, g=9.81,
                rear_slip_fix=False):
     """xdot = f(x, u, p, κ) — 실차 OCP 와 같은 9상태 식 (offline_ocp.build_ocp 의 f_expl)."""
     ops = ops_for(x, u, p, kappa)
@@ -159,7 +163,7 @@ def frenet_rhs(x, u, p, kappa, mass, steering_tau, wheel_speed_tau, L=0.33, g=9.
                      (ws_ref - ws) / wheel_speed_tau, (delta_ref - delta) / steering_tau)
 
 
-def cartesian_rhs(x, u, p, friction, mass, steering_tau, wheel_speed_tau, L=0.33, g=9.81,
+def cartesian_rhs(x, u, p, friction, mass, steering_tau, wheel_speed_tau, L=DEFAULT_WHEELBASE, g=9.81,
                   rear_slip_fix=False):
     """xdot — 전역 좌표 8상태 (트랙과 무관한 시뮬·E2E 용). 몸체 식은 frenet_rhs 와 같다."""
     ops = ops_for(x, u, p)
@@ -182,7 +186,7 @@ def rk4(f, x, h, *args):
 # ──────────────────────────────────────────────────────────────────────────
 #  운동학 자전거 (mlcs_mpc/vehicle_model.py — 1단계 iLQR MPC 의 모델)
 # ──────────────────────────────────────────────────────────────────────────
-def kinematic_rhs(x, u, wheelbase=0.33):
+def kinematic_rhs(x, u, wheelbase=DEFAULT_WHEELBASE):
     """x = [X, Y, psi, v, delta] (뒤축 기준), u = [a, delta_dot]."""
     ops = ops_for(x, u)
     return ops.stack(x[3] * ops.cos(x[2]), x[3] * ops.sin(x[2]),

@@ -18,7 +18,7 @@ env — Gymnasium 환경 (teacher RL 용 + E2E 학생 관측).
 ■ 보상 (기본)  Δs (진행 m)  − c_n·n²·dt  − c_du·|Δa|²  − 충돌 crash_penalty
   MPC 비용의 '−s + 정규항' 을 RL 식으로 옮긴 것. 정규항 가중은 reward_cfg 로 바꾼다.
 
-■ 종료  차체가 벽에 닿음 (n 이 벽 − crash_margin 밖, 기본 반폭 0.135), 역주행 (|mu| > 1.6), 시간 초과
+■ 종료  차체가 벽에 닿음 (n 이 벽 − crash_margin 밖, 기본 차량 반폭), 역주행 (|mu| > 1.6), 시간 초과
         테이프 차선 (벽 아님) 에서 '무게중심이 차선 밖' 으로 보려면 crash_margin=0.0
 
 ■ 도메인 랜덤화 (domain_rand=True)  마찰·질량·I_z·타이어 D·서보 지연·조향 배율을 매 reset 마다 흔든다.
@@ -39,8 +39,6 @@ from .params import load_car
 from .sim import Plant
 from .track import Track
 
-HALF_WIDTH = 0.135          # 차 반폭 (바퀴 바깥 0.27 / 2)
-
 RAND_DEFAULT = {
     'friction': (0.85, 1.15),              # 배율
     'mass': (0.95, 1.05),
@@ -57,7 +55,7 @@ class YaxRaceEnv(_Base):
     def __init__(self, track='o_track', obs='state', car=None, v_max=2.0, dt=None, max_time=30.0,
                  actuator='measured', n_kappa=10, lidar_beams=1081, lidar_noise=0.03,
                  domain_rand=False, rand_ranges=None, start='random', reward_cfg=None, seed=None,
-                 crash_margin=HALF_WIDTH):
+                 crash_margin=None):
         self.base_car = car or load_car()
         self.track = Track.load(track) if isinstance(track, str) else track
         self.obs_mode = obs
@@ -69,12 +67,13 @@ class YaxRaceEnv(_Base):
         self.domain_rand = domain_rand
         self.rand_ranges = rand_ranges or RAND_DEFAULT
         self.start = start
-        self.crash_margin = crash_margin
+        self.crash_margin = (self.base_car.raw['geometry']['vehicle_width'] / 2
+                             if crash_margin is None else crash_margin)
         self.rc = dict(c_n=0.0, c_du=0.05, crash_penalty=10.0)
         self.rc.update(reward_cfg or {})
         self.rng = np.random.default_rng(seed)
         self.lidar = Lidar(self.track, n_beams=lidar_beams, noise_std=lidar_noise,
-                           lr=self.base_car.param('lr'), rng=self.rng) if obs in ('lidar', 'both') else None
+                           car=self.base_car, rng=self.rng) if obs in ('lidar', 'both') else None
         self.max_steer = self.base_car.steering['max_actual']
         self._make_plant(self.base_car, 1.0)
 
