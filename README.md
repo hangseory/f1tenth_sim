@@ -1,5 +1,7 @@
 # F1TENTH 시뮬레이션과 실차 SysID 기록
 
+젯슨에서 처음 이어서 작업한다면 [Codex 인수인계 및 장비 없이 하는 점검](jetson/HANDOFF.md)부터 시작한다.
+
 [차량 제원](yax_twin/yax_twin/config/car.yaml)을 시뮬레이터와 젯슨 수집기가 공유한다. 젯슨은 기존 차량 구동 프로그램을 그대로 사용한다. 이 저장소의 수집기는 ROS 2 토픽을 구독해 CSV를 만들며 구동 명령, /odom, 위치 추정 TF를 발행하지 않는다. 모션캡처가 끊겨도 수집기가 차를 정지시키지 않는다. 정지 기능은 기존 구동 프로그램에서 확인한다.
 
 [mlcs_mpc](https://github.com/jjujjujjuny/mlcs_mpc/tree/ac1e573fde413aa6df68d885ee5e867e7b07bda8)의 모션캡처 및 로깅 모듈을 [발췌·수정](jetson/mlcs/NOTICE.md)했다. 상대 팀 저장소를 따로 받을 필요가 없다. 이식 범위는 마커 보정, 추적 품질 검사, 속도 추정, 수동 주행 기록과 동정 전처리까지다. 실차 주행 제어와 HyperMPC 학습은 포함하지 않는다.
