@@ -176,36 +176,43 @@ def summarize(path):
 
 # ── 1. 마커 보정과 속도 환산 ────────────────────────────────────────────
 def calibrate(runs):
-    """Marker offsets from slow hand pushing, then ERPM scale from steady driving.
+    """Marker offsets from slow driving or hand pushing plus steady circles, then ERPM scale.
 
-    Rear axle lateral velocity is zero without tyre slip (marker frame, body yaw = marker yaw + offset):
-        my = tan(yaw_offset)*mx - offset_x*r
-    Driven circles add rear slip ~ v*r, which car 1 cannot separate from offset_x (no steady speed
-    below ~1 m/s), so that fallback is flagged. Forward: rear speed = rpm/gain = marker + -offset_y*r.
+    Marker frame, body yaw = marker yaw + offset. Rear slip angle grows with v*r, so
+        my = tan(yaw_offset)*mx - offset_x*r - C*mx*|mx|*r
+    Slow runs fix offset_x, faster circles fix C; circles alone cannot separate the two well.
+    Forward: rear speed = rpm/gain = marker + -offset_y*r.
     """
     def collect(chosen, mask):
         rows = [np.c_[p['mx'], p['my'], p['r'], p['rpm']][mask(p)] for run in chosen for p in run.parts]
-        return np.concatenate(rows).T if rows else np.empty((4, 0))
+        return np.concatenate(rows) if rows else np.empty((0, 4))
 
-    push = collect([r for r in runs if r.pushed], lambda p: (p['mx'] > 0.1) & (p['mx'] < 1.0))
-    mx, my, r, rpm = collect([r for r in runs if not r.pushed],
-                             lambda p: steady_mask(p, np.hypot(p['mx'], p['my'])))
+    slow = collect([r for r in runs if r.pushed], lambda p: np.abs(p['mx']) > 0.1)
+    steady = collect([r for r in runs if not r.pushed],
+                     lambda p: steady_mask(p, np.hypot(p['mx'], p['my'])) & (p['mx'] > 0.1))
+    mx, my, r, rpm = steady.T
     left, right = (r > 0.3).sum()*DT, (r < -0.3).sum()*DT
     if min(left, right) < 5:
         raise ValueError(f'좌우 정상 원선회가 각각 5초 이상 필요합니다 (좌 {left:.1f}초, 우 {right:.1f}초)')
-    pushed = min((push[2] > 0.2).sum(), (push[2] < -0.2).sum())*DT >= 3
-    if pushed:
-        A, b = np.c_[push[0], -push[2]], push[1]
-    else:
-        A, b = np.c_[mx, -r, mx*r], my
-    sol, *_ = np.linalg.lstsq(A, b, rcond=None)
-    lateral = np.std(b - A @ sol)
+    pushed = min((slow[:, 2] > 0.2).sum(), (slow[:, 2] < -0.2).sum())*DT >= 3
+    linear = steady[np.abs(mx*r) < 2.0]             # 이보다 크면 슬립각이 횡가속에 비례하지 않는다
+    groups = [g for g in ((slow, linear) if pushed else (linear,)) if len(g)]
+
+    def lateral_fit(groups):
+        d = np.concatenate(groups)
+        w = np.concatenate([np.full(len(g), len(g)**-.5) for g in groups])
+        A = np.c_[d[:, 0], -d[:, 2], -d[:, 0]*np.abs(d[:, 0])*d[:, 2]]
+        sol, *_ = np.linalg.lstsq(A*w[:, None], d[:, 1]*w, rcond=None)
+        return sol, float(np.std(d[:, 1] - A @ sol))
+
+    sol, lateral = lateral_fit(groups)
     yaw_offset = math.atan(sol[0])
     c, s = math.cos(yaw_offset), math.sin(yaw_offset)
     forward, B = c*mx + s*my, np.c_[rpm, r]
     speed, *_ = np.linalg.lstsq(B, forward, rcond=None)
     return dict(yaw_offset=yaw_offset, offset_x=float(sol[1]*c), offset_y=float(speed[1]),
-                erpm_per_mps=float(1/speed[0]), pushed=bool(pushed), residual_lateral=float(lateral),
+                erpm_per_mps=float(1/speed[0]), pushed=bool(pushed), residual_lateral=lateral,
+                offset_x_each=[float(lateral_fit([g])[0][1]*c) for g in groups],
                 residual_speed=float(np.std(forward - B @ speed)), left_s=float(left), right_s=float(right))
 
 
@@ -255,10 +262,14 @@ def steering_map(runs, L, lr):
 
 # ── 3. 바퀴 속도 응답 ───────────────────────────────────────────────────
 def wheel_response(runs):
-    """MLCS actuator_id: 2 s windows integrated from the command only, first order with limits."""
+    """1 s windows integrated from the command only, first order with limits (MLCS actuator_id).
+
+    Windows that touch standstill are left out when enough others exist: the sensorless motor engages
+    about 0.3 s late from rest, which a first-order model would absorb as a sluggish time constant.
+    """
     from scipy.optimize import least_squares
     U, W = [], []
-    n, lag = int(2/DT), 10
+    n, lag = int(1/DT), 10
     for run in runs:
         for p in run.parts:
             for i in range(lag, len(p['u']) - n, n//2):
@@ -269,6 +280,9 @@ def wheel_response(runs):
     if len(U) < 5:
         raise ValueError(f'속도 계단 창이 {len(U)}개뿐입니다. 급가속·정지를 10회 이상 기록하세요')
     U, W = np.array(U), np.array(W)
+    moving = W.min(1) > V_MIN
+    if moving.sum() >= 20:
+        U, W = U[moving], W[moving]
 
     def simulate(q, delay):
         tau, acc, dec, scale = q
@@ -288,7 +302,22 @@ def wheel_response(runs):
     _, delay, (tau, acc, dec, scale) = best
     rmse = float(np.sqrt(np.mean((simulate(best[2], delay) - W)**2)))
     return dict(delay=delay*DT, tau=float(tau), acc=float(acc), dec=float(dec), scale=float(scale),
-                rmse=rmse, windows=len(U))
+                rmse=rmse, windows=len(U), moving_only=bool(moving.sum() >= 20),
+                start_delay=start_delay(runs))
+
+
+def start_delay(runs):
+    """Median time from a throttle step at rest to 0.6 m/s wheel speed. Not part of the simulator model."""
+    out = []
+    for run in runs:
+        for p in run.parts:
+            u, w = p['u'], p['ws']
+            for i in np.flatnonzero((u[1:] > 1) & (u[:-1] <= 1)):
+                if i > 30 and np.abs(w[i-30:i]).max() < .15 and u[i+1:i+100].min() > 1:
+                    hit = np.flatnonzero(w[i:i+200] > .6)
+                    if len(hit):
+                        out.append(hit[0]*DT)
+    return float(np.median(out)) if len(out) >= 3 else None
 
 
 # ── 4·5. 서보 응답과 타이어 ─────────────────────────────────────────────
@@ -504,6 +533,8 @@ def identify(site, train, valid, rear_slip_fix=False, say=print, limit=400):
                   ay_max=float(max(np.percentile(np.abs(p['vx']*p['r']), 99) for r in train for p in r.parts)))
     if result['ay_max'] < 3.0:
         notes.append(f"횡가속 상위 1%가 {result['ay_max']:.1f} m/s². 한계 데이터가 없어 타이어 D는 믿기 어려움")
+    if wheel['start_delay'] and wheel['start_delay'] > .2:
+        notes.append(f"정지 출발은 0.6 m/s까지 {wheel['start_delay']:.2f}초 걸림. 시뮬레이터에는 이 지연이 없음")
     weak = [n for n, k in known.items() if k > 0.7]
     if weak:
         notes.append('데이터로 정해지지 않아 사전값에 가까운 계수: ' + ', '.join(weak))

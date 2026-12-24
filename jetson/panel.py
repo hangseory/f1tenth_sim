@@ -73,6 +73,7 @@ class Ros:
         self.recent = collections.deque(maxlen=200)
         self.gain = site['erpm_per_mps']
         self.caps = None
+        self.blocked = False                   # 트리거 휴지값이 잘못 잡힘. 놓으면 최고 속도가 된다
         qos = QoSProfile(depth=20, reliability=ReliabilityPolicy.BEST_EFFORT)
         t = site['topics']
         self.node.create_subscription(PoseStamped, t['pose'], self._pose, qos)
@@ -101,7 +102,8 @@ class Ros:
     def _send_caps(self):
         if self.caps:
             steer, speed = self.caps
-            self.pub_speed.publish(Float64(data=float(speed)))
+            # 조이스틱 노드는 0 이하를 무시하므로 모터가 돌지 않는 작은 값을 보낸다
+            self.pub_speed.publish(Float64(data=0.05 if self.blocked else float(speed)))
             if steer:
                 self.pub_steer.publish(Float64(data=float(steer)))
 
@@ -231,6 +233,9 @@ class Panel:
         threading.Thread(target=self._scan, daemon=True).start()
 
     def log(self, line):
+        if '트리거 자동 캘리 완료' in line and 'rest=+1' not in line:
+            self.ros.blocked = True
+            line += '\n⚠ 켤 때 트리거가 눌려 있어 엑셀이 반대로 잡혔습니다. 속도를 막았습니다. 구동을 껐다가 트리거를 놓은 채 다시 켜세요'
         self.count += 1
         self.lines.append((self.count, time.strftime('%H:%M:%S ') + line))
 
@@ -286,7 +291,7 @@ class Panel:
                     jobs={k: dict(on=j.running(), label=j.label, code=j.code) for k, j in self.jobs.items()},
                     joystick=os.path.exists('/dev/input/js0') or os.path.exists('/dev/input/js1'),
                     discrete=self.drive_discrete if self.jobs['drive'].running() else None,
-                    caps=self.ros.caps, runs=self.runs[-60:][::-1], coverage=self.coverage(),
+                    caps=self.ros.caps, blocked=self.ros.blocked and self.jobs['drive'].running(), runs=self.runs[-60:][::-1], coverage=self.coverage(),
                     measured=self.measured(), fits=self.fits(),
                     applied=time.strftime('%m-%d %H:%M', time.localtime(installed.stat().st_mtime))
                     if installed.exists() else None,
@@ -352,6 +357,7 @@ class Panel:
         if not self.ros.caps:
             self.ros.caps = step['conditions'][self.cond]
         self.drive_discrete = bool(step.get('discrete'))
+        self.ros.blocked = False
         job.start([str(RACE), 'joy'], '조향 고정' if self.drive_discrete else '조향 비례', cwd=RACE.parent,
                   env={'RACE_SLIP_MAX_SPEED': str(HARD_SPEED),
                        'RACE_SLIP_STEER_DISCRETE': '1' if self.drive_discrete else '0'})
@@ -368,6 +374,8 @@ class Panel:
         if step.get('drive'):
             if not s['vesc'] or not s['cmd']:
                 raise Refuse('VESC 또는 명령이 수신되지 않습니다. 구동을 먼저 시작하세요')
+            if self.ros.blocked:
+                raise Refuse('엑셀이 반대로 잡혔습니다. 구동을 껐다가 트리거를 놓은 채 다시 켜세요')
             if s['vesc']['fault']:
                 raise Refuse(f"VESC 오류: {s['vesc']['fault_text']}")
             if self.jobs['drive'].running() and self.drive_discrete != bool(step.get('discrete')):

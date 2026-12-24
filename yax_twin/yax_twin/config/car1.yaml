@@ -1,0 +1,120 @@
+# 1호차 동정 결과 2026-12-24 17:17. python3 -m jetson fit이 생성.
+# 측정하지 않은 항목(ocp, timing, lidar 등)은 car.yaml에서 복사했다.
+geometry:
+  wheelbase: 0.32
+  lf: 0.16384
+  lr: 0.15616
+  track_width: 0.23
+  vehicle_width: 0.28
+  vehicle_length: 0.485
+  vehicle_height: 0.165
+  front_overhang: 0.11
+  rear_overhang: 0.055
+mass: 2.75
+lidar:
+  model: Hokuyo UST-10LX
+  x_from_rear: 0.27
+  y: 0.0
+  height: 0.155
+wheels:
+  width: 0.04318
+  diameter: 0.105
+  loaded_radius: 0.056
+  radius_verified: false
+friction: 0.41
+g: 9.81
+vehicle_params:
+- 0.038353
+- 0.15616
+- 0.00407026
+- 0.0584741
+- 0.0409429
+- 0.22
+- 0.9062
+- 0.3263
+- 0.5251
+- 0.0597
+tire_front:
+- 0.0629
+- 1.8213
+- 0.144015
+- 1.379
+- 0.643568
+- 0.109935
+- 4.00439
+- 1.0
+- 0.813441
+- 1.302
+tire_rear:
+- 0.0634
+- 1.8083
+- 0.142179
+- 1.04309
+- 0.761579
+- 6.30563
+- 61.2477
+- 1.0
+- 1.35271
+- 0.1508
+rear_slip_fix: false
+steering:
+  max_cmd: 0.48
+  max_actual: 0.3735
+  cmd_rate_limit: 3.2
+  map_cmd:
+  - 0.0
+  - 0.2
+  - 0.3
+  - 0.4
+  - 0.47
+  - 0.48
+  map_act:
+  - 0.0
+  - 0.2108
+  - 0.2948
+  - 0.3488
+  - 0.3735
+  - 0.3735
+actuators:
+  mpc:
+    steering_tau: 0.13
+    wheel_speed_tau: 0.081
+    ws_acc_max: 0.0
+    ws_dec_max: 6.0
+  measured:
+    steer_delay: 0.05
+    steer_rate_limit: 2.2
+    steer_tau: 0.0
+    wheel_delay: 0.0
+    wheel_speed_tau: 0.081
+    wheel_acc_max: 9.49
+    wheel_dec_max: 7.79
+    wheel_speed_scale: 0.9538
+timing:
+  control_rate: 30.0
+  mocap_period: 0.01
+  transport_delay: 0.0027
+  solve_time_median: 0.0238
+ocp:
+  N: 60
+  dt: 0.033
+  rk_steps: 4
+  v_floor: 0.25
+  v_max: 0.7
+  min_ws_ref: 0.01
+  q_n: 0.02
+  q_mu: 0.002
+  q_mu_e: 5.0
+  q_e_scaler: 1.0
+  q_beta: 1.0
+  q_slip: 0.1
+  q_speed_diff: 2.0
+  q_delta: 3.0
+  barrier_lambda: 200.0
+  track_hard: true
+  track_slack: 1000.0
+  track_bounds: walls
+  wall_margin: 0.22
+  track_width_fixed: 0.12
+  wall_heading: 0.0
+  wall_heading_r: 0.21116

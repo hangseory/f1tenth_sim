@@ -64,7 +64,7 @@ for(const [k,n] of fields){const l=el('label',n),i=el('input');i.id='m-'+k;i.nam
 $('meas').onsubmit=e=>{e.preventDefault();act('measured',Object.fromEntries(new FormData($('meas'))))};
 $('b-natnet').onclick=()=>act('natnet',{on:!S.jobs.natnet.on});
 $('b-drive').onclick=()=>{if(S.jobs.drive.on)return act('drive',{on:false});
-  if(confirm('주변이 비어 있고 조이스틱을 손에 들고 있습니까?\n확인을 누르면 차량 구동 프로그램이 켜집니다.'))act('drive',{on:true})};
+  if(confirm('주변이 비어 있고 조이스틱을 손에 들고 있습니까?\n트리거와 스틱에서 손가락을 떼고, 켜진 뒤 3초 동안 건드리지 마세요.\n확인을 누르면 차량 구동 프로그램이 켜집니다.'))act('drive',{on:true})};
 $('b-record').onclick=()=>act('record',{on:!S.jobs.record.on});$('b-clear').onclick=()=>act('clear');$('b-fit').onclick=()=>act('fit');
 function draw(){const c=$('map'),w=c.clientWidth,h=c.clientHeight,q=devicePixelRatio||1;c.width=w*q;c.height=h*q;const g=c.getContext('2d');g.scale(q,q);
   const css=getComputedStyle(document.body),ink=css.color,dim=getComputedStyle($('check')).color,p=S.pose,t=S.trail.concat(p?[[p.x,p.y]]:[]);
@@ -79,7 +79,7 @@ function render(){const st=steps.find(s=>s.id===S.step),v=S.vesc,j=S.jobs,f=(x,n
   chip('c-pose',S.hz.pose?`${S.hz.pose} Hz ${S.valid?'추적 정상':'추적 불량'}`:'수신 없음',S.valid);
   chip('c-vesc',v?`${f(v.volt,1)} V · 셀 ${f(v.cell)} V · ${v.fault_text}`:'꺼짐',v?!v.fault&&v.cell>3.5:null);
   chip('c-cmd',S.cmd?`${f(S.cmd.speed,1)} m/s · ${f(S.cmd.steer)} rad`:'없음',null);chip('c-joy',S.joystick?'연결됨':'없음',S.joystick);
-  chip('c-cap',S.caps?`${S.caps[1]} m/s${S.caps[0]?` · ${S.caps[0]} rad`:''}`:'–',null);chip('c-sim',S.applied?`적용 ${S.applied}`:'미적용',null);
+  chip('c-cap',S.blocked?'엑셀 반대. 구동을 껐다 켜세요':S.caps?`${S.caps[1]} m/s${S.caps[0]?` · ${S.caps[0]} rad`:''}`:'–',S.blocked?false:null);chip('c-sim',S.applied?`적용 ${S.applied}`:'미적용',null);
   $('steps').replaceChildren(...steps.map(s=>{const b=el('button',s.title),n=secs(s.id);b.setAttribute('aria-current',s.id===S.step);
     b.append(el('small',s.record?(n?`기록 ${n.toFixed(0)}초`:s.power==='none'?'전원 불필요':'기록 없음'):s.power==='none'?'전원 불필요':'배터리 필요'));b.onclick=()=>act('select',{step:s.id});return b}));
   $('title').textContent=st.title;if(shown!==st.id){$('how').replaceChildren(...st.how.map(h=>el('li',h)));$('check').textContent='완료 기준: '+st.check;
