@@ -1,7 +1,7 @@
 # yax_twin — 우리 차량용 F1TENTH 시뮬레이터
 
 기본 차량은 2.750 kg, 휠베이스 0.320 m, 전폭 0.280 m다. 실차 기록은 [저장소 안내](../README.md)를 참고한다.
-아래 원본 실험 수치와 동정 계수는 YAX 1호차의 기록이다. 우리 차량의 주행 성능은 아직 검증하지 않았다.
+아래 원본 실험 수치와 동정 계수는 mlcs_mpc 차량(모캡 토픽 `/car/pose`)의 기록이다. 우리 1호차(`car1`)의 값은 [SysID 절차](../jetson/SYSID.md)로 구해 `config/car1.yaml`에 넣는다. 적용한 뒤에는 `YAX_CAR=car1`을 앞에 붙여 실행하거나 `load_car('car1')`을 쓴다. 지정하지 않으면 `car.yaml`이다.
 
 실차 HyperMPC 스택(`jjujjujjuny/mlcs_mpc` @ `3548bcc`)에서 **차량 ODE·동정 파라미터·MPC 정식화**만 뽑아 ROS 없이 돌게 만든 패키지.
 목적: 트윈에서 teacher(MPC / RL)를 만들고 → teacher 주행 데이터로 E2E student 학습.

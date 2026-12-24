@@ -15,3 +15,4 @@ max_age_s: 0.2                       # 오래된 명령, VESC 및 서보 데이�
 erpm_per_mps: null                   # 우리 차의 speed_to_erpm_gain 확인 후 입력
 erpm_offset: 0.0
 output_dir: ~/f1tenth_sysid
+motive_ip: null                      # Motive PC. natnet 명령과 제어판이 사용

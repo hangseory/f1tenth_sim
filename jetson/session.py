@@ -35,20 +35,19 @@ def configuration():
     return site, {key: car[key] for key in ('geometry', 'mass', 'lidar', 'wheels')}
 
 
-def new_log(site, vehicle, demo=False):
+def new_log(site, vehicle, demo=False, tag=None):
     folder = Path(site['output_dir']).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     prefix = 'demo' if demo else 'drive'
     path = folder / f'{prefix}_{datetime.now():%Y%m%d_%H%M%S_%f}.csv'
-    metadata = dict(schema=1, reference='rear', synthetic=demo, site=site, vehicle=vehicle)
+    metadata = dict(schema=1, reference='rear', synthetic=demo, tag=tag, site=site, vehicle=vehicle)
     with path.with_suffix('.json').open('x', encoding='utf8') as f:
         json.dump(metadata, f, ensure_ascii=False, indent=2)
     return path
 
 
-def segments(reader):
+def segments(reader, names=('time', 'x', 'y', 'yaw', 'cmd_speed', 'cmd_steer', 'motor_rpm')):
     """Discard invalid poses or missing inputs. Never interpolate over a broken sequence."""
-    names = ['time', 'x', 'y', 'yaw', 'cmd_speed', 'cmd_steer', 'motor_rpm']
     buf = []
     for row in reader:
         try:

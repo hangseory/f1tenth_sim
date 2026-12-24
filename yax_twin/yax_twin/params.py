@@ -103,5 +103,9 @@ class Car:
 
 
 def load_car(path=None):
-    with open(path or DEFAULT_YAML, encoding='utf8') as f:
+    """path: yaml 경로 또는 config/ 안의 이름('car1'). 생략하면 환경변수 YAX_CAR, 그것도 없으면 car.yaml."""
+    path = path or os.environ.get('YAX_CAR') or DEFAULT_YAML
+    if not os.path.splitext(path)[1]:
+        path = os.path.join(os.path.dirname(DEFAULT_YAML), path + '.yaml')
+    with open(path, encoding='utf8') as f:
         return Car(yaml.safe_load(f))

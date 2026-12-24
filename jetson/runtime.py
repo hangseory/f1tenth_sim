@@ -15,7 +15,7 @@ from .mlcs.data_logger import DataLogger
 from .session import new_log
 
 
-def run(site, vehicle, probe=False):
+def run(site, vehicle, probe=False, tag=None):
     rclpy.init(args=[])
     node = Node('f1tenth_sysid')
     topics = site['topics']
@@ -54,7 +54,7 @@ def run(site, vehicle, probe=False):
     try:
         with ExitStack() as stack:
             if not probe:
-                path = new_log(site, vehicle)
+                path = new_log(site, vehicle, tag=tag)
                 stream = stack.enter_context(path.open('x', encoding='utf8', newline=''))
                 logger = DataLogger(stream, site)
                 print('기록 중', path, flush=True)

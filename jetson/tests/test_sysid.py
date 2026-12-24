@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -90,4 +91,8 @@ def test_reject_wrong_reference(settings):
 def test_no_vehicle_control_or_tf_publishers():
     for path in Path(HERE).rglob('*.py'):
         if path.parent.name in ('jetson', 'mlcs'):
-            assert 'create_publisher(' not in path.read_text(encoding='utf8')
+            made = re.findall(r'create_publisher\((.*)\)', path.read_text(encoding='utf8'))
+            # 제어판만 예외: 조이스틱 노드의 상한을 낮추는 두 토픽. 주행 명령은 어디에도 없다
+            allowed = (["Float64, '/slip/speed_limit', 10", "Float64, '/slip/steer_limit', 10"]
+                       if path.name == 'panel.py' else [])
+            assert made == allowed, path

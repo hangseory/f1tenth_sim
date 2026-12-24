@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>1호차 SysID 제어판</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#23201d);--ink:light-dark(#141210,#f1ede7);
+--dim:light-dark(#625c54,#aaa297);--line:light-dark(#cfc9c0,#3d3833);--hot:light-dark(#b8321a,#ff7a5c);--ok:light-dark(#17693a,#6fd598)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+header{padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:21px;margin:0 8px 0 0}h2{font-size:24px;line-height:1.2;margin:0 0 10px}h3{font-size:16px;margin:22px 0 8px}
+.chip{font-size:14px;color:var(--dim)}.chip b{color:var(--ink);font-variant-numeric:tabular-nums}.chip.bad b{color:var(--hot)}.chip.good b{color:var(--ok)}
+main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(280px,380px);gap:16px;padding:16px 20px;max-width:1500px;margin:auto}
+section{background:var(--panel);padding:18px 20px;border-radius:6px}
+#steps{padding:8px;align-self:start}
+#steps button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;min-height:44px}
+#steps button small{display:block;color:var(--dim);font-size:13px}#steps button[aria-current=true]{background:var(--ink);color:var(--panel)}
+#steps button[aria-current=true] small{color:inherit;opacity:.75}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:5px;background:transparent;min-height:44px;padding:8px 14px}
+button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+button:disabled{opacity:.4;cursor:default}button.main{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button.on{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#171513)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+ol{margin:0;padding-left:22px}li{margin:5px 0}.check{color:var(--dim);margin:10px 0 0}
+#conds{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px}
+#conds button{text-align:left;line-height:1.35}#conds button[aria-pressed=true]{border:2px solid var(--ink)}#conds small{font-size:13px;color:var(--dim)}
+#conds .done small{color:var(--ok)}
+canvas{width:100%;aspect-ratio:1;display:block;background:var(--bg);border-radius:4px}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px;margin:12px 0 0;font-size:14px;color:var(--dim)}
+.big b{display:block;font-size:24px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end}label{font-size:14px;color:var(--dim)}label input{width:100%;display:block;color:var(--ink);font-size:16px}
+.scroll{overflow:auto;max-height:420px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+td button{min-height:32px;padding:3px 9px;font-size:13px}
+pre{margin:0;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}#log{height:210px;overflow:auto}
+.wide{grid-column:1/-1}#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:90vw;background:var(--hot);color:light-dark(#fff,#171513);padding:12px 18px;border-radius:6px}
+[hidden]{display:none!important}
+@media(max-width:1050px){main{grid-template-columns:200px minmax(0,1fr)}#live{grid-column:1/-1}canvas{aspect-ratio:2}}
+@media(max-width:650px){main{grid-template-columns:minmax(0,1fr);padding:12px 16px}#steps{display:flex;overflow-x:auto}#steps button{flex:none;width:auto}}
+</style></head><body>
+<header><h1>1호차 SysID</h1><span class="chip" id="c-link">연결 <b>…</b></span><span class="chip" id="c-pose">모캡 <b>–</b></span>
+<span class="chip" id="c-vesc">VESC <b>–</b></span><span class="chip" id="c-cmd">명령 <b>–</b></span><span class="chip" id="c-joy">조이스틱 <b>–</b></span>
+<span class="chip" id="c-cap">상한 <b>–</b></span><span class="chip" id="c-sim">시뮬 car1 <b>–</b></span></header>
+<main><section id="steps"></section>
+<section><h2 id="title"></h2><ol id="how"></ol><p class="check" id="check"></p>
+<div class="row"><button id="b-natnet">모캡 시작</button><button id="b-drive">구동 시작</button><button id="b-record" class="main">기록 시작</button></div>
+<div id="cbox"><h3>상한 (스틱·트리거를 끝까지 민 값)</h3><div id="conds"></div></div>
+<form id="meas" hidden></form>
+<div id="fitbox" hidden><div class="row"><button id="b-fit" class="main">동정 실행</button></div><div id="fits"></div></div></section>
+<section id="live"><canvas id="map"></canvas><div class="big" id="nums"></div><div class="row"><button id="b-clear">궤적 지우기</button></div></section>
+<section class="wide"><h2>기록</h2><div class="scroll"><table><thead><tr><th>파일</th><th>단계</th><th>유효</th><th>최고 속도</th><th>횡가속 95%</th><th></th></tr></thead><tbody id="runs"></tbody></table></div></section>
+<section class="wide"><h2>로그</h2><pre id="log"></pre></section></main><div id="msg" role="alert" hidden></div>
+<script>
+{
+const $=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const fields=[['total_g','전체 [g]'],['front_g','앞축 [g]'],['rear_g','뒤축 [g]'],['wheelbase_m','휠베이스 [m]'],['friction','횡마찰계수 (선택)'],['I_z','요 관성 [kg·m²] (선택)']];
+let S=null,steps=[],since=0,shown='',fails=0,timer;
+const say=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,6000)};
+async function act(op,a={}){try{const r=await fetch('/api/do',{method:'POST',headers:{'X-Panel':'1','Content-Type':'application/json'},body:JSON.stringify({op,...a})});
+  if(!r.ok)say((await r.json()).error)}catch{say('젯슨과 연결이 끊겼습니다. 차는 조이스틱으로 세우세요')}}
+const chip=(id,text,ok)=>{const c=$(id);c.lastElementChild.textContent=text;c.className='chip '+(ok==null?'':ok?'good':'bad')};
+const secs=id=>S.runs.filter(r=>r.tag===id).reduce((a,r)=>a+r.valid_s,0);
+const cover=(c,side)=>S.coverage[`${c[0].toFixed(2)}/${c[1].toFixed(1)}/${side}`]||0;
+for(const [k,n] of fields){const l=el('label',n),i=el('input');i.id='m-'+k;i.name=k;i.inputMode='decimal';l.append(i);$('meas').append(l)}
+{const b=el('button','저장','main');$('meas').append(b)}
+$('meas').onsubmit=e=>{e.preventDefault();act('measured',Object.fromEntries(new FormData($('meas'))))};
+$('b-natnet').onclick=()=>act('natnet',{on:!S.jobs.natnet.on});
+$('b-drive').onclick=()=>{if(S.jobs.drive.on)return act('drive',{on:false});
+  if(confirm('주변이 비어 있고 조이스틱을 손에 들고 있습니까?\n확인을 누르면 차량 구동 프로그램이 켜집니다.'))act('drive',{on:true})};
+$('b-record').onclick=()=>act('record',{on:!S.jobs.record.on});$('b-clear').onclick=()=>act('clear');$('b-fit').onclick=()=>act('fit');
+function draw(){const c=$('map'),w=c.clientWidth,h=c.clientHeight,q=devicePixelRatio||1;c.width=w*q;c.height=h*q;const g=c.getContext('2d');g.scale(q,q);
+  const css=getComputedStyle(document.body),ink=css.color,dim=getComputedStyle($('check')).color,p=S.pose,t=S.trail.concat(p?[[p.x,p.y]]:[]);
+  if(!t.length){g.fillStyle=dim;g.font='14px sans-serif';g.fillText('모캡 수신 대기',14,24);return}
+  const xs=t.map(a=>a[0]),ys=t.map(a=>a[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+  const span=Math.max(4,(Math.max(...xs)-Math.min(...xs))*1.2,(Math.max(...ys)-Math.min(...ys))*1.2),k=Math.min(w,h)/span,X=x=>w/2+(x-cx)*k,Y=y=>h/2-(y-cy)*k;
+  g.strokeStyle=dim;g.globalAlpha=.25;g.beginPath();for(let i=Math.floor(cx-w/k/2);i<=cx+w/k/2;i++){g.moveTo(X(i),0);g.lineTo(X(i),h)}for(let i=Math.floor(cy-h/k/2);i<=cy+h/k/2;i++){g.moveTo(0,Y(i));g.lineTo(w,Y(i))}g.stroke();
+  g.globalAlpha=1;g.strokeStyle=ink;g.lineWidth=2;g.beginPath();S.trail.forEach((a,i)=>i?g.lineTo(X(a[0]),Y(a[1])):g.moveTo(X(a[0]),Y(a[1])));g.stroke();
+  if(p){g.translate(X(p.x),Y(p.y));g.rotate(-p.yaw*Math.PI/180);g.fillStyle=getComputedStyle($('msg')).backgroundColor;const L=Math.max(18,.43*k),W=Math.max(10,.28*k);g.fillRect(-.1*L,-W/2,L,W);g.fillStyle=ink;g.fillRect(L*.8,-W/2,L*.1,W)}
+  g.setTransform(q,0,0,q,0,0);g.fillStyle=dim;g.font='13px sans-serif';g.fillText('격자 1 m',10,h-10)}
+function render(){const st=steps.find(s=>s.id===S.step),v=S.vesc,j=S.jobs,f=(x,n=2)=>x==null?'–':x.toFixed(n);
+  chip('c-pose',S.hz.pose?`${S.hz.pose} Hz ${S.valid?'추적 정상':'추적 불량'}`:'수신 없음',S.valid);
+  chip('c-vesc',v?`${f(v.volt,1)} V · 셀 ${f(v.cell)} V · ${v.fault_text}`:'꺼짐',v?!v.fault&&v.cell>3.5:null);
+  chip('c-cmd',S.cmd?`${f(S.cmd.speed,1)} m/s · ${f(S.cmd.steer)} rad`:'없음',null);chip('c-joy',S.joystick?'연결됨':'없음',S.joystick);
+  chip('c-cap',S.caps?`${S.caps[1]} m/s${S.caps[0]?` · ${S.caps[0]} rad`:''}`:'–',null);chip('c-sim',S.applied?`적용 ${S.applied}`:'미적용',null);
+  $('steps').replaceChildren(...steps.map(s=>{const b=el('button',s.title),n=secs(s.id);b.setAttribute('aria-current',s.id===S.step);
+    b.append(el('small',s.record?(n?`기록 ${n.toFixed(0)}초`:s.power==='none'?'전원 불필요':'기록 없음'):s.power==='none'?'전원 불필요':'배터리 필요'));b.onclick=()=>act('select',{step:s.id});return b}));
+  $('title').textContent=st.title;if(shown!==st.id){$('how').replaceChildren(...st.how.map(h=>el('li',h)));$('check').textContent='완료 기준: '+st.check;
+    if(st.id==='measure')for(const [k] of fields)$('m-'+k).value=S.measured[k]??'';shown=st.id}
+  $('b-natnet').textContent=j.natnet.on?'모캡 끄기':'모캡 시작';$('b-drive').hidden=!st.drive&&!j.drive.on;$('b-drive').textContent=j.drive.on?`구동 끄기 (${j.drive.label})`:'구동 시작';
+  $('b-record').hidden=!st.record&&!j.record.on;$('b-record').textContent=j.record.on?'기록 멈춤':'기록 시작';$('b-record').className=j.record.on?'on':'main';
+  $('cbox').hidden=!st.conditions;$('conds').replaceChildren(...(st.conditions||[]).map((c,i)=>{const b=el('button',(c[0]?`${c[0].toFixed(2)} rad · `:'')+`${c[1]} m/s`);b.setAttribute('aria-pressed',i===S.cond);
+    if(st.need){const l=cover(c,'L'),r=cover(c,'R');b.append(el('br'),el('small',`좌 ${l.toFixed(0)} · 우 ${r.toFixed(0)} / ${st.need}초`));if(Math.min(l,r)>=st.need)b.className='done'}
+    b.onclick=()=>act('select',{step:st.id,cond:i});return b}));
+  $('meas').hidden=st.id!=='measure';$('fitbox').hidden=st.id!=='fit';$('b-fit').disabled=j.fit.on;$('b-fit').textContent=j.fit.on?'동정 계산 중…':'동정 실행';
+  const key=JSON.stringify(S.fits);if($('fits').dataset.k!==key){$('fits').dataset.k=key;$('fits').replaceChildren(...S.fits.flatMap(x=>{const b=el('button','시뮬 car1에 적용');b.disabled=x.after>=x.before;b.onclick=()=>act('apply',{name:x.name});
+    const w=el('div',null,'scroll');w.append(el('pre',x.text));const r=el('div',null,'row');r.append(b);return[el('h3',`${x.name}  손실 ${x.before.toFixed(3)} → ${x.after.toFixed(3)}`),w,r]}))}
+  const p=S.pose||{},t=S.turn||{};$('nums').replaceChildren(...[['전방 속도 m/s',f(p.vx)],['요레이트 rad/s',f(p.r)],['횡가속 m/s²',f(t.ay)],['선회 반경 m',f(t.radius)],['바퀴 속도 m/s',f(v&&v.wheel)],['방향 °',f(p.yaw,1)]].map(([n,x])=>{const d=el('div',n);d.prepend(el('b',x));return d}));
+  $('runs').replaceChildren(...S.runs.map(r=>{const tr=el('tr'),s=steps.find(s=>s.id===r.tag),b=el('button','제외');b.onclick=()=>confirm(`${r.file} 을(를) 동정에서 제외할까요? 파일은 이름만 바뀌고 남습니다.`)&&act('discard',{file:r.file});
+    const td=el('td');td.append(b);tr.append(el('td',r.file),el('td',r.error||(s?s.title:r.tag)),el('td',r.valid_s.toFixed(0)+'초'),el('td',r.vmax.toFixed(2)),el('td',r.ay95.toFixed(2)),td);return tr}));
+  if(S.log.length){const L=$('log'),end=L.scrollHeight-L.scrollTop-L.clientHeight<40;for(const [n,x] of S.log){since=Math.max(since,n);L.append(x+'\n')}
+    if(L.textContent.length>60000)L.textContent=L.textContent.slice(-40000);if(end)L.scrollTop=L.scrollHeight}
+  draw()}
+async function loop(){try{if(!steps.length)steps=(await(await fetch('/api/steps')).json()).steps;
+    S=await(await fetch('/api/state?since='+since)).json();fails=0;chip('c-link','정상',true);const hold=document.activeElement?.closest?.('#steps,#conds,#runs');if(!hold||!hold.matches(':active'))render()}
+  catch(e){if(++fails>2)chip('c-link','끊김. 차는 조이스틱으로 정지',false);if(!(e instanceof TypeError))console.error(e)}setTimeout(loop,300)}
+loop();
+}
+</script></body></html>
