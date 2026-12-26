@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F1TENTH · 랜덤 트랙</title>
+<style>
+:root{color-scheme:dark;--line:#293541;--lime:#bcf654}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px 3%;max-width:1720px;font:14px/1.5 "Segoe UI","Malgun Gothic",sans-serif;background:#090e14;color:#eef4fc}
+header,.row,.legend,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+h1{font-size:22px;margin:0;letter-spacing:-.04em}
+h1 span{font:800 17px "Segoe UI",sans-serif;color:var(--lime);margin-right:15px;letter-spacing:.02em}
+small,footer,nav{color:#a7b8c9;font-size:13px}
+nav{margin:17px 0 20px;border-block:1px solid var(--line);padding:12px 0;justify-content:space-between}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+input{accent-color:var(--lime)}
+i{font-style:normal;margin-right:5px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(354px,100%),1fr));gap:16px}
+button,article{color:inherit;background:#111922;border:1px solid var(--line);border-radius:13px}
+button{padding:0;text-align:left;font:inherit;overflow:hidden;cursor:zoom-in}
+button:hover{border-color:var(--lime)}
+.row{padding:12px 15px}
+b{font-size:15px}em{font:600 13px Consolas,monospace;letter-spacing:.03em;color:var(--lime)}
+canvas{display:block;width:100%;height:clamp(195px,16vw,260px);background-color:#0c1219;background-image:linear-gradient(#2635454f 1px,transparent 1px),linear-gradient(90deg,#2635454f 1px,transparent 1px);background-size:22px 22px}
+footer{display:flex;justify-content:space-between;padding:11px 15px;gap:8px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+dialog{padding:0;background:transparent;border:0;width:min(1050px,93vw);max-height:94vh}
+dialog::backdrop{background:#01060cd9}
+dialog canvas{height:58vh}
+dialog button,a{color:var(--lime);cursor:pointer;border:none;padding:4px 9px;text-decoration:none}
+dialog footer{font-size:15px}
+code{display:block;word-break:break-all;padding:12px 16px;border-top:1px solid var(--line);color:#a8bfda}
+</style>
+</head>
+<body>
+<header><h1><span>F1TENTH</span>랜덤 트랙 <small id="count"></small></h1><small>트랙을 선택하면 확대해서 볼 수 있어요</small></header>
+<nav><div class="legend">
+<span><i style="color:#bcf654">➤</i>출발점</span><span><i style="color:#ffbd64">━</i>돌출벽</span>
+<span><i style="color:#ff767b">■</i>정적 장애물</span><span>최소 폭은 양쪽 벽 사이 기준</span></div>
+<label><input id="corridor" type="checkbox"> MPC 통로 표시</label></nav>
+<main></main><dialog><article></article></dialog>
+<script>
+const maps = /*MAPS*/;
+const dialog=document.querySelector('dialog'), corridor=document.querySelector('#corridor');
+const names={oval:'타원형',kidney:'오목한 곡선',triangle:'삼각형',chicane:'시케인',lobe:'복합 코너',stadium:'장거리 직선'};
+document.querySelector('#count').textContent=maps.length+'개';
+function draw(canvas,m){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const c=canvas.getContext('2d'),dpr=window.devicePixelRatio||1;
+  canvas.width=w*dpr;canvas.height=h*dpr;c.scale(dpr,dpr);
+  const all=m.walls.flat(), xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const s=Math.min((w-32)/(x1-x0),(h-28)/(y1-y0));
+  const pt=([x,y])=>[w/2+s*(x-(x0+x1)/2),h/2-s*(y-(y0+y1)/2)];
+  function outline(points){
+    c.moveTo(...pt(points[0]));
+    for(const p of points)c.lineTo(...pt(p));
+    c.closePath();
+  }
+  c.lineJoin='round';c.lineCap='round';c.beginPath();
+  m.walls.forEach(outline);
+  c.fillStyle='#283948';c.fill('evenodd');c.strokeStyle='#94a9bc';c.lineWidth=1.35;c.stroke();
+  c.beginPath();outline(m.center);c.strokeStyle='#859cb0';c.lineWidth=.9;c.setLineDash([4,5]);c.stroke();
+  c.setLineDash([]);
+  if(corridor.checked){
+    c.beginPath();m.corridor.forEach(outline);c.fillStyle='#72e8bb33';c.fill('evenodd');
+    c.strokeStyle='#72e8bb';c.setLineDash([3,3]);c.stroke();c.setLineDash([]);
+  }
+  c.strokeStyle='#ffbd64';c.lineWidth=2.6;c.beginPath();
+  for(const [side,i] of m.bumps){
+    const wall=m.walls[side];
+    c.moveTo(...pt(wall[i]));c.lineTo(...pt(wall[(i+1)%wall.length]));
+  }
+  c.stroke();
+  for(const polygon of m.obstacles){
+    c.beginPath();outline(polygon);c.fillStyle='#ff767b';c.fill();c.strokeStyle='#ffb1ac';c.lineWidth=1.2;c.stroke();
+  }
+  const [x,y]=pt(m.center[0]),[u,v]=pt(m.center[1]);
+  c.translate(x,y);c.rotate(Math.atan2(v-y,u-x));c.beginPath();
+  c.moveTo(8,0);c.lineTo(-6,-5);c.lineTo(-3,0);c.lineTo(-6,5);c.closePath();
+  c.fillStyle='#bcf654';c.fill();c.strokeStyle='#111922';c.lineWidth=1.1;c.stroke();
+}
+function content(el,m,detail){
+  el.innerHTML='<div class="row"><b>'+names[m.shape]+' &nbsp; <em>SEED '+m.seed+'</em></b><small>'+m.length.toFixed(1)+' m</small></div>'+
+    '<canvas aria-label="트랙 평면도"></canvas><footer><span>최소 폭 '+m.width.toFixed(2)+' m</span><span>돌출벽 '+m.bumpsCount+'개</span><span>장애물 '+m.obstacles.length+'개</span></footer>';
+  el.querySelector('canvas').map=m;
+  if(detail){
+    const close=document.createElement('button');close.textContent='닫기 ×';close.onclick=()=>dialog.close();
+    el.querySelector('.row').append(close);
+    const link=document.createElement('a');link.href=m.file;link.download=m.file;link.textContent=m.file+' ↓';
+    el.querySelector('footer').append(link);
+    const code=document.createElement('code');code.textContent='map_id  '+m.mapId;el.append(code);
+  }
+}
+for(const m of maps){
+  const b=document.createElement('button');content(b,m,false);document.querySelector('main').append(b);
+  b.onclick=()=>{
+    content(dialog.querySelector('article'),m,true);
+    dialog.showModal();draw(dialog.querySelector('canvas'),m);
+  }
+}
+function redraw(){for(const el of document.querySelectorAll('canvas'))draw(el,el.map)}
+dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+corridor.onchange=redraw;window.onresize=redraw;redraw();
+</script>
+</body>
+</html>

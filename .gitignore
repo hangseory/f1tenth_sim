@@ -7,3 +7,8 @@ __pycache__/
 /jetson/.natnet/
 /drive_*.csv
 /drive_*.json
+/yax_twin/data/
+/yax_twin/teacher_data.npz
+/yax_twin/teacher_data.html
+/teacher_data.npz
+/teacher_data.html

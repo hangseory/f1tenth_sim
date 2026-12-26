@@ -75,6 +75,28 @@ python3 -m jetson prepare ~/f1tenth_sysid/drive_YYYYMMDD_HHMMSS_ffffff.csv
 
 [시뮬레이션 실행법](yax_twin/README.md) · [기본 차량 제원](yax_twin/yax_twin/config/car1.yaml)
 
+### MPC 주행 화면과 학습 데이터
+
+저장소 루트에서 시뮬레이션만 실행한다. ROS 2나 차량 연결은 필요 없다.
+
+```bash
+python -m pip install -r yax_twin/requirements.txt
+python yax_twin/examples/collect_teacher.py --fixed-start --live --out yax_twin/data/lap.npz
+```
+
+첫 스텝을 계산하면 로컬 브라우저가 열린다. 수집이 끝나면 `yax_twin/data/lap.html`을 열어 재생할 수 있다. [화면 조작과 수집 옵션](yax_twin/README.md#mpc-주행-화면)과 [학습 입력·미래 분석 데이터 분리 방법](yax_twin/PROBES.md)을 참고한다.
+
+### 랜덤 맵과 CNN 분석
+
+```bash
+python yax_twin/examples/generate_maps.py --seed 6 --count 18 --out yax_twin/data/maps
+python yax_twin/examples/collect_teacher.py --track yax_twin/data/maps/map_000008.npz --fixed-start --N 30 --v-max 1.8 --live --out yax_twin/data/random/lap_8.npz
+```
+
+첫 명령으로 만든 `yax_twin/data/maps/index.html`에서 각 맵을 확대해 벽과 장애물을 확인할 수 있다. 두 번째 명령은 그중 시드 8에서 주행한다. [여러 맵 자동 수집](yax_twin/README.md#랜덤-맵) · [CNN 분석용 지도와 LiDAR 정답](yax_twin/MAP_LABELS.md)
+
+### 차량 제원
+
 | 항목 | 현재 값 |
 |---|---|
 | 휠베이스, 앞뒤 윤거 | 320 mm, 230 mm |

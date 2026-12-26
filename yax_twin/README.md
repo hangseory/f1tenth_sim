@@ -13,6 +13,67 @@ python3 examples/collect_teacher.py --track o_track --laps 2 --exec-noise 0.1 --
 python3 examples/run_mpc_lap.py --track o_track --out lap.png
 ```
 
+## MPC 주행 화면
+
+아래 명령은 `yax_twin/`에서 실행한다. 기본 설정은 `car1`, O자 트랙, 목표 속도 상한 2 m/s, 주기 33 ms, 예측 40스텝(1.32초)이다. `--fixed-start`는 s=0, 종방향 속도 0.5 m/s에서 출발한다. 생략하면 시작 위치와 속도를 무작위로 정한다.
+
+```bash
+# 수집 중 화면을 보고 NPZ와 독립 실행 HTML을 함께 저장
+python examples/collect_teacher.py --fixed-start --out data/lap.npz --live
+
+# 화면 없이 여러 에피소드 수집
+python examples/collect_teacher.py --episodes 3 --seed 7 --domain-rand --exec-noise 0.03 --out data/train.npz
+
+# 기존 v2 NPZ로 HTML 다시 만들기
+python examples/replay_teacher.py data/train.npz --open
+```
+
+- `--live`는 첫 스텝을 계산한 뒤 이 컴퓨터의 임시 주소에서 브라우저로 진행 상황을 보낸다. `--no-browser`로 자동 열기를 끌 수 있다. 수집이 끝나면 서버가 종료되고 화면은 재생 모드로 전환된다. 종료 후에는 저장한 HTML을 연다.
+- `--html data/lap.html`만 지정하면 수집이 끝날 때 HTML을 만든다. `--live`와 `--html`을 모두 생략하면 NPZ만 저장한다. 같은 출력 경로로 다시 실행하면 기존 결과가 교체된다.
+- MPC 계산 속도에 따라 화면이 느리게 갱신될 수 있다. 재생 모드의 1×는 시뮬레이션 시간 기준이다. 일시정지는 화면에만 적용된다. 수집 중에는 **최신**으로 돌아갈 수 있다.
+- Space로 재생과 정지를 전환하고 ← → 키로 한 스텝씩 이동한다. Home / End로 처음과 마지막 관측을 선택한다. 그래프나 타임라인을 클릭하거나 오른쪽 위에서 에피소드를 바꿀 수 있다.
+- 하늘색은 선택 시점에 계산한 MPC 계획, 주황색 점선은 같은 시점 이후 시뮬레이터가 재계획하며 진행한 결과다. 초록색은 이전 궤적이다. 범례로 각 표시를 켜고 끈다. LiDAR는 화면에 4개당 1개만 표시하고 로그에는 1,081개 모두 저장한다.
+- 미래 위치 오차는 같은 시점의 예측과 실제 시뮬레이션 무게중심 사이의 거리다. 막대 전체 길이는 30 cm이며 숫자는 제한하지 않는다. 아직 관측하지 못했거나 에피소드가 종료돼 유효한 결과가 없는 시점은 `—`로 표시한다.
+- `--track`, `--laps`, `--N`, `--v-max`로 실험 조건을 바꾼다. `--max-steps`는 에피소드마다 적용한다. 기본 제한은 60초와 속도 상한으로 목표 거리를 주행하는 시간의 5배 중 큰 값이다. 수집 결과는 전체 에피소드가 끝난 후 저장하므로 큰 실험은 파일을 나눠 실행한다.
+
+[학습 로그 필드와 GRU 분석 예제](PROBES.md)에서 행동 모방 데이터와 사후 분석용 정답을 꺼내는 법을 설명한다.
+
+## 랜덤 맵
+
+`yax_twin/`에서 실행한다. 맵 파일에는 물리 벽, 돌출부, 장애물 다각형, MPC 통로와 시작 가능한 위치가 함께 들어간다.
+
+```bash
+# 수집 전에 지도를 확인한다. data/maps/index.html에서 미리보기와 확대가 가능하다.
+python examples/generate_maps.py --seed 6 --count 18 --out data/maps
+
+# 골라 둔 맵으로 주행하고 라벨을 저장한다.
+python examples/collect_teacher.py --track data/maps/map_000008.npz --fixed-start --N 30 --v-max 1.8 --live --out data/random/lap_8.npz
+
+# 같은 시드로 직접 생성하면서 주행할 수도 있다.
+python examples/collect_teacher.py --track random --map-seed 8 --fixed-start --N 30 --v-max 1.8 --out data/random/direct.npz
+
+# 맵마다 두 에피소드를 모아 총 10개 NPZ로 저장한다. 먼저 --max-steps 10으로 실행을 확인해도 좋다.
+python examples/collect_teacher.py --track random --map-seed 100 --maps 10 --episodes 2 --out data/train/lap.npz
+```
+
+| 옵션 | 의미 |
+|---|---|
+| `--shape` | `random`(기본), `oval`, `kidney`, `chicane`, `stadium`(긴 직선), `triangle`, `lobe` |
+| `--roughness` | 좌우 벽의 불규칙도 0~2. 기본 1. 0에서도 돌출부는 별도로 생성한다 |
+| `--protrusions` | 비대칭 경사면을 가진 돌출부 수. 기본 3~5개 |
+| `--obstacles` | 박스, 원통형 물체, 정차 차량, 방호벽 모양의 정적 장애물 수. 기본 1~3개 |
+| `--no-preview` | 맵 파일 생성 시 HTML 생략. 맵을 많이 만들 때 사용 |
+
+생성 옵션은 `generate_maps.py`와 수집기의 `--track random`에서 공통으로 쓴다. 장애물과 돌출부는 각각 0~12개 범위에서 지정한다. 너무 조밀해서 배치할 수 없으면 오류가 난다. 벽만 비교하려면 `--obstacles 0`을 쓴다. 같은 시드와 계열에 `--roughness 0 --protrusions 0 --obstacles 0`을 적용하면 단순한 트랙을 만들 수 있다. 생성 과정에서 배치가 거절되면 기준선도 다시 뽑을 수 있으므로 대응 실험은 저장된 기준선도 확인한다.
+
+맵 생성기의 `--seed`는 수집기의 `--map-seed`에 대응한다. 수집기의 `--seed`는 센서 잡음과 차량 초기화 등에 쓴다. `--map-seed`를 생략하면 `--seed`를 맵에도 쓴다. `--episodes`는 같은 맵을 반복하며 `--maps`는 시드를 하나씩 늘려 새 맵을 만든다. 여러 맵을 모을 때는 출력 이름에 시드가 붙는다(예: `lap_000100.npz`). `--html`에도 같은 규칙을 적용한다. `--live`는 한 맵에서만 사용한다.
+
+**장애물과 주행 가능 영역**
+
+LiDAR와 충돌 검사는 실제 벽과 물체 외곽선을 공유한다. 생성된 맵에서는 매 스텝 끝에 차량 방향과 전후 오버행을 포함한 직사각형으로 접촉을 검사한다. 기존 CSV 맵에서는 이전의 중심점 기준 판정을 유지한다. MPC는 각 장애물의 위치에 따라 미리 정한 한쪽으로 통과한다. 리플레이의 **MPC 통로**는 차량 여유 폭을 빼기 전 경계다. 생성기는 곡률과 비인접 구간의 간격을 제한하고 통로 폭이 0.48 m 미만인 배치를 다시 만든다. 모든 속도에서 완주가 보장되지는 않는다. 충돌·풀이 실패는 `end_reason`과 `valid`를 확인한다. 동적 차량과 추월 판단은 이 생성기에 포함하지 않는다.
+
+맵별 훈련·검증 분할과 라벨 예제는 [CNN 분석용 로그](MAP_LABELS.md)를 참고한다.
+
 ## 구성
 
 | 파일 | 내용 |

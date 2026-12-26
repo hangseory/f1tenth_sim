@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1TENTH · MPC 주행 분석</title>
+<style>
+:root {color-scheme:dark;--bg:#0a0e13;--panel:#11171e;--line:#26303b;--text:#f1f5fa;--muted:#9baaba;--lime:#bcf654;--cyan:#50dfff;--gold:#ffbe67;--purple:#ba9aff;--red:#ff7a75}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI","Malgun Gothic",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+main{max-width:1750px;margin:auto;padding:0 clamp(14px,2.3vw,40px) 14px}
+header,.row,.header,.transport,.values,.title,button,.legend,.tools,.metrics,.foot{display:flex;align-items:center}
+header,.header,.values,.foot{justify-content:space-between}
+header{min-height:76px;gap:14px;flex-wrap:wrap;padding:12px 0}
+.title{gap:12px} .logo{width:36px;color:var(--lime)}
+h1,h2,p{margin:0}h1{font-size:20px;font-weight:700;letter-spacing:-.04em}h2{font-size:15px;white-space:nowrap}
+.divider{width:1px;background:var(--line);height:18px}
+small,.muted,.foot{color:var(--muted);font-size:12px}
+.mono, .value, .metrics b, #clock {font-family:Consolas,"SFMono-Regular",monospace;letter-spacing:-.04em}
+.row{gap:12px} .tag{display:inline-flex;gap:7px;align-items:center;white-space:nowrap;font-size:12px;font-weight:600;color:var(--lime)}
+.tag:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#mode{font:600 11px "Segoe UI",sans-serif;letter-spacing:.09em;border:1px solid #bcf65436;border-radius:6px;background:#bcf65409;padding:4px 9px}
+button,select {cursor:pointer;background:#1a222d;color:var(--text);border:1px solid #35404d;border-radius:7px;min-height:32px;font:inherit;font-size:13px;padding:5px 10px;justify-content:center;white-space:nowrap;gap:6px}
+button:hover,select:hover{border-color:#8998a6}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button svg{width:16px;height:16px;fill:currentColor}
+#ep{max-width:215px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(325px,29vw,440px);gap:14px}
+section,aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0;overflow:hidden}
+section{display:flex;flex-direction:column}
+.header{padding:15px 20px;gap:10px;border-bottom:1px solid var(--line)}
+.legend{gap:14px;flex-wrap:wrap}
+#layers{justify-content:flex-end;gap:3px 11px}
+#terrain{color:var(--red);font-size:12px;white-space:nowrap}
+#terrain:before{content:"";display:inline-block;background:var(--red);width:8px;height:8px;margin-right:5px;border-radius:2px}
+#track{max-width:min(40vw,23em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .row{flex-wrap:wrap}
+.legend button{border:0;background:none;padding:1px;font-size:12px;color:#cbd4df;min-height:24px}
+.legend button:hover{color:white}.legend button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
+.key{width:16px;height:0;display:inline-block;vertical-align:middle;border-top:3px solid var(--c);border-radius:1px}
+.dashes{border-top-style:dashed}.dots{border-top-style:dotted}
+.map{position:relative;flex:1;min-height:320px;background:#0c1219}
+#map{width:100%;height:100%;position:absolute;inset:0}
+.tools{position:absolute;bottom:16px;right:16px;gap:5px}
+.tools button{background:#151d27e8;min-width:32px;padding:4px 8px}
+.tools button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+#overlay{position:absolute;top:16px;left:19px;pointer-events:none;color:var(--muted);font-size:12px}
+#overlay b{display:block;color:var(--text);font-size:15px;margin-bottom:2px}
+#status{position:absolute;right:18px;top:18px;font-size:12px}
+.metrics{border-top:1px solid var(--line);padding:13px 0;flex-wrap:wrap}
+.metrics>div{flex:1 1 22%;padding:0 18px;border-left:1px solid var(--line)}
+.metrics div:first-child{border:0}
+.metrics span{display:block;font-size:12px;color:var(--muted);white-space:nowrap}
+.metrics b{font-size:19px;font-weight:500;margin-right:4px}
+aside{display:flex;flex-direction:column}
+aside .header{border-bottom:none;padding-bottom:8px}
+aside .legend{gap:10px;font-size:12px;color:var(--muted)}
+aside .key{width:12px;margin-right:4px}
+.signal{padding:4px 20px 14px;flex:1;display:flex;flex-direction:column}
+.signal+.signal,.errors{border-top:1px solid var(--line);padding-top:12px}
+.values{gap:10px;align-items:baseline}
+.value{font-size:28px;line-height:1.3;color:var(--lime);font-weight:600}
+.values small{margin-left:4px}
+.values .mono{font-size:15px;margin-left:6px;color:var(--cyan)}
+.chart{position:relative;flex:1;min-height:70px;margin:7px 0 0}
+.chart canvas{position:absolute;width:100%;height:100%;cursor:crosshair}
+.errors{padding:14px 20px 16px}.errors .header{padding:0 0 9px}
+.err{display:grid;grid-template-columns:62px 1fr 70px;gap:8px;align-items:center;height:27px;font-size:13px}
+.err span{color:var(--muted)}.err strong{text-align:right;font-weight:500}
+.bar{height:5px;background:#25303b;border-radius:3px}.bar div{height:100%;background:var(--gold);border-radius:inherit}
+.toolbar{margin-top:14px;padding:16px 20px}
+.transport{gap:12px}
+.transport button{min-width:32px;padding:6px}
+#play{border:0;color:#0a1307;background:var(--lime);height:38px;width:38px;border-radius:50%}
+#play:hover{background:#d3ff8e}
+#clock{white-space:nowrap;font-size:14px}#clock span{color:var(--muted)}
+#jump{color:var(--lime)}
+#seek{flex:1;width:100%;min-width:60px;accent-color:var(--lime);cursor:pointer}
+.foot{margin:12px 1px 0;gap:12px;flex-wrap:wrap}
+#summary{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:760px){#layers{justify-content:flex-start}section .header{flex-wrap:wrap}}
+@media(min-width:981px){.grid{min-height:clamp(510px,calc(100dvh - 215px),940px)}}
+@media(max-width:1100px){.legend{gap:8px}.metrics>div{padding:0 10px}.header{padding:13px}.metrics b{font-size:17px}}
+@media(max-width:980px){.grid{grid-template-columns:1fr}.map{min-height:clamp(345px,53vw,530px)}aside{display:grid;grid-template-columns:1fr 1fr}aside .header,.errors{grid-column:1/-1}.signal+.signal{border:none;padding-top:4px}.signal{min-width:0}.toolbar{order:2}main{display:flex;flex-direction:column}.grid{display:contents}section{order:1}aside{order:3;margin-top:14px}.foot{order:4}}
+@media(max-width:630px){header{gap:8px}.title{gap:7px}h1{font-size:17px}.logo{width:29px}.row{gap:7px}.header{flex-wrap:wrap;gap:4px}.legend{gap:9px}.legend button{font-size:11px}.metrics>div{flex-basis:50%;margin:5px 0}.metrics>div:nth-child(3){border-left:none}.transport{flex-wrap:wrap;gap:7px}#seek{order:-1;flex-basis:100%}.toolbar{padding:11px}.transport button{min-width:26px}.transport select{margin-left:auto}#clock{font-size:12px}.foot .keys{display:none}.signal{grid-column:1/-1}.chart{min-height:84px}.tools{right:9px;bottom:9px}.map{min-height:340px}#overlay{top:10px;left:10px}#status{top:10px;right:10px}.map #overlay b{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="title">
+    <svg class="logo" viewBox="0 0 44 29" fill="currentColor" aria-hidden="true"><path d="M0 26 13 3h30l-4 7H18L9 26zM14 26l7-12h15l-4 7h-7l-3 5z"/></svg>
+    <h1>F1TENTH</h1><div class="divider"></div><h2>MPC 주행 분석</h2><span class="tag" id="mode"></span>
+  </div>
+  <div class="row"><span id="car" class="mono"></span><div class="divider"></div><span id="track"></span>
+    <select id="ep" aria-label="에피소드 선택"></select>
+  </div>
+</header>
+<div class="grid">
+<section>
+  <div class="header"><h2>주행 궤적</h2>
+    <div class="legend" id="layers">
+      <span id="terrain" hidden></span>
+      <button data-layer="past" aria-pressed="true"><i class="key" style="--c:var(--lime)"></i>지난 경로</button>
+      <button data-layer="plan" aria-pressed="true"><i class="key" style="--c:var(--cyan)"></i>MPC 예측</button>
+      <button data-layer="future" aria-pressed="true"><i class="key dashes" style="--c:var(--gold)"></i>이후 주행</button>
+      <button data-layer="scan" aria-pressed="true"><i class="key dots" style="--c:var(--purple)"></i>LiDAR</button>
+      <button id="corridor" data-layer="corridor" aria-pressed="false" hidden title="장애물 회피를 위해 MPC가 사용하는 구간 · 차량 여유 폭 적용 전"><i class="key dashes" style="--c:#72e8bb"></i>MPC 통로</button>
+    </div>
+  </div>
+  <div class="map">
+    <canvas id="map" aria-label="트랙과 차량 위치, MPC 예측과 시뮬레이션 주행 궤적"></canvas>
+    <div id="overlay"><b id="distance"></b><span id="step"></span></div>
+    <span class="tag" id="status"></span>
+    <div class="tools">
+      <button id="fit" title="트랙 전체 보기">전체</button>
+      <button id="follow" aria-pressed="false" title="차를 중심으로 확대">차량 추적</button>
+      <button id="minus" aria-label="축소">−</button><button id="plus" aria-label="확대">+</button>
+    </div>
+  </div>
+  <div class="metrics">
+    <div><span>종방향 속도</span><b id="vx"></b><small>m/s</small></div>
+    <div><span>요레이트</span><b id="yaw"></b><small>°/s</small></div>
+    <div><span>차체 슬립각</span><b id="slip"></b><small>°</small></div>
+    <div><span>MPC 연산 시간</span><b id="latency"></b><small>ms</small></div>
+  </div>
+</section>
+<aside>
+  <div class="header"><h2>제어 응답</h2><div class="legend">
+    <span><i class="key" style="--c:var(--lime)"></i>상태</span>
+    <span><i class="key dashes" style="--c:var(--cyan)"></i>MPC 목표</span>
+    <span id="noisy"><i class="key" style="--c:var(--purple)"></i>적용</span>
+  </div></div>
+  <div class="signal">
+    <div class="values"><b>바퀴 속도</b><div><span class="value" id="ws"></span><small>m/s</small></div><span class="muted">목표<span id="refV" class="mono"></span></span></div>
+    <div class="chart"><canvas id="speed" aria-label="바퀴 속도 그래프"></canvas></div>
+  </div>
+  <div class="signal">
+    <div class="values"><b>조향각</b><div><span class="value" id="delta"></span><small>°</small></div><span class="muted">목표<span id="refD" class="mono"></span></span></div>
+    <div class="chart"><canvas id="steer" aria-label="조향각 그래프"></canvas></div>
+  </div>
+  <div class="errors">
+    <div class="header"><h2>미래 위치 오차</h2><small>예측과 이후 주행 간 거리</small></div>
+    <div id="errors"></div>
+  </div>
+</aside>
+</div>
+<section class="toolbar">
+  <div class="transport">
+    <button id="prev" title="이전 스텝 (←)" aria-label="이전 스텝"><svg viewBox="0 0 16 16"><path d="M2 2h2v12H2zm12 0L5 8l9 6z"/></svg></button>
+    <button id="play" title="재생 / 일시정지 (Space)" aria-label="재생"></button>
+    <button id="next" title="다음 스텝 (→)" aria-label="다음 스텝"><svg viewBox="0 0 16 16"><path d="M12 2h2v12h-2zM2 2l9 6-9 6z"/></svg></button>
+    <div id="clock"></div>
+    <input type="range" min="0" max="0" value="0" id="seek" aria-label="시뮬레이션 시간">
+    <button id="jump" hidden>최신</button>
+    <select id="rate" aria-label="재생 배속">
+      <option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+  </div>
+</section>
+<div class="foot"><span id="summary"></span><span class="keys">Space 재생 · ← → 한 스텝 · 그래프 클릭으로 이동</span></div>
+</main>
+<script>
+'use strict';
+const scene = /*SCENE*/;
+const frames = [/*FRAMES*/];
+const $ = id => document.getElementById(id);
+const lime='#bcf654', cyan='#50dfff', gold='#ffbe67', purple='#ba9aff', red='#ff7a75';
+const deg=180/Math.PI, fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
+const layers={past:true,plan:true,future:true,scan:true,corridor:false};
+const labels={lap:'완주',max_steps:'스텝 제한',collision:'충돌',solver_failure:'풀이 실패',nonfinite:'비정상 값'};
+const horizons=[...new Set([.25,.5,1].map(x=>Math.max(1,Math.round(scene.n*x))))];
+const episodes=new Map();
+let rows=[], index=0, live=scene.live, latest=live, playing=false, follow=false, zoom=1, noisy=false;
+let startTime=0, startIndex=0;
+$('track').textContent=scene.seed>=0?'시드 '+scene.seed+' · '+scene.track:scene.track;
+$('track').title=[scene.track,scene.mapId].filter(Boolean).join(' · ');
+$('corridor').hidden=!scene.corridor.length;
+const terrain=[];
+if(scene.bumps.length)terrain.push('돌출벽');
+if(scene.obstacles.length)terrain.push('장애물 '+scene.obstacles.length);
+$('terrain').textContent=terrain.join(' · ');
+$('terrain').hidden=!terrain.length;
+$('car').textContent=scene.car;
+document.title=scene.track+' · '+scene.car+' | F1TENTH';
+for (const k of horizons) {
+  const el=document.createElement('div');
+  el.className='err';
+  el.innerHTML='<span>'+Number(fmt(k*scene.dt,3))+' s</span><div class="bar"><div></div></div><strong class="mono"></strong>';
+  $('errors').append(el);
+}
+function record(row) {
+  if(!episodes.has(row.ep)){
+    const samples=[];
+    samples.option=new Option('',row.ep);
+    samples.valid=0;
+    $('ep').add(samples.option);
+    episodes.set(row.ep,samples);
+  }
+  const group=episodes.get(row.ep);
+  group.push(row);
+  group.valid+=Number(row.valid);
+  group.option.text='EP '+String(row.ep).padStart(2,'0')+' · '+(labels[row.end]||'수집 중');
+  if (live && latest) select(group,group.length-1);
+  else if(live && group===rows)render();
+}
+function select(group,i){
+  rows=group;
+  $('ep').value=rows[0].ep;
+  index=i;
+  noisy=rows.some(r=>r.u.some((v,j)=>Math.abs(v-r.u_exec[j])>.0001));
+  $('noisy').hidden=!noisy;
+  render();
+}
+function surface(id){
+  const el=$(id), dpr=window.devicePixelRatio||1;
+  const w=el.clientWidth,h=el.clientHeight;
+  if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)){
+    el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);
+  }
+  const c=el.getContext('2d');
+  c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  return {c,w,h};
+}
+function line(c,points,color,width,dash=[]){
+  if(!points.length)return;
+  c.beginPath();
+  points.forEach(p=>c.lineTo(p[0],p[1]));
+  c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([]);
+}
+function dot(c,x,y,r,color){
+  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+}
+function bounds(values){
+  let lo=Infinity, hi=-Infinity;
+  for (const v of values) if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+  return [lo,hi];
+}
+const edges=scene.walls.flat();
+const [xmin,xmax]=bounds(edges.map(p=>p[0])),[ymin,ymax]=bounds(edges.map(p=>p[1]));
+const car=scene.body;
+function vehicle(c,r,s,point,rotation){
+  const [x,y]=point(r.pose);
+  c.save();c.translate(x,y);c.rotate(rotation-r.pose[2]);c.scale(s,s);
+  const w=car.vehicle_width, l=car.vehicle_length, left=-car.lr-car.rear_overhang;
+  function box(x,y,a,b,color,radius=.01){
+    c.fillStyle=color;c.beginPath();c.roundRect(x,y,a,b,radius);c.fill();
+  }
+  c.shadowColor='#020506';c.shadowBlur=10;
+  box(left,-.42*w,l,.84*w,'#080d11',.04);
+  c.shadowBlur=0;
+  for(const x of [-car.lr,car.lf])for(const side of [-1,1]){
+    c.save();c.translate(x,side*car.track_width/2);
+    if (x>0)c.rotate(-r.x[8]);
+    const d=scene.wheels.diameter,b=scene.wheels.width;
+    box(-d/2,-b/2,d,b,'#04070a');
+    box(-d*.35,-b*.12,d*.70,b*.24,'#737c87');
+    c.restore();
+  }
+  box(left+.01,-.33*w,l-.02,.66*w,r.valid?lime:red,.03);
+  box(-.104,-.25*w,.172,.5*w,'#17242a',.025);
+  box(left+.004,-.43*w,.035,.86*w,'#788896');
+  box(left+.012,-.41*w,.016,.82*w,'#1d252a');
+  line(c,[[.115,-.045],[.178,0],[.115,.045]],'#17242a',.022);
+  dot(c,scene.mount[0],-scene.mount[1],.019,'#fff');
+  c.restore();
+}
+// Compare each original plan only with transitions from the same episode.
+function realized(r){
+  const a=[r.pose];
+  for(let k=0;k<scene.n && index+k<rows.length;k++){
+    const step=rows[index+k];
+    if (!step.valid || step.step!==r.step+k)break;
+    a.push(step.pose_next);
+  }
+  return a;
+}
+function drawTerrain(c,point,walls){
+  if(layers.corridor && scene.corridor.length){
+    c.beginPath();
+    for(const edge of scene.corridor){
+      c.moveTo(...point(edge[0]));
+      for(const p of edge)c.lineTo(...point(p));
+      c.closePath();
+    }
+    c.fillStyle='#72e8bb30';c.fill('evenodd');
+    c.setLineDash([5,4]);c.strokeStyle='#72e8bb';c.lineWidth=1.6;c.stroke();c.setLineDash([]);
+  }
+  c.beginPath();
+  for(const [side,i] of scene.bumps){
+    const wall=walls[side];
+    c.moveTo(...wall[i]);c.lineTo(...wall[(i+1)%wall.length]);
+  }
+  c.strokeStyle=red;c.lineWidth=2.8;c.stroke();
+  for(const obstacle of scene.obstacles){
+    c.beginPath();
+    for(const vertex of obstacle)c.lineTo(...point(vertex));
+    c.closePath();c.fillStyle='#bb4649';c.fill();
+    c.strokeStyle='#ff9e92';c.lineWidth=1.6;c.stroke();
+  }
+}
+function drawMap(r,future){
+  const {c,w,h}=surface('map');
+  const dx=xmax-xmin,dy=ymax-ymin;
+  const rotate=(h<w)===(dy>dx);
+  const rotation=rotate?-Math.PI/2:0;
+  const scale=Math.min((w-54)/(rotate?dy:dx),(h-95)/(rotate?dx:dy))*zoom;
+  const cx=follow?r.pose[0]:(xmin+xmax)/2, cy=follow?r.pose[1]:(ymin+ymax)/2;
+  const point=([x,y])=>[w/2+scale*(rotate?cy-y:x-cx),h/2+4+scale*(rotate?cx-x:cy-y)];
+  const grid=.5*Math.pow(2,Math.round(Math.log2(90/scale))), spacing=grid*scale;
+  const zero=point([0,0]);
+  for (const factor of [.2,1]){
+    const d=spacing*factor;
+    c.beginPath();
+    for(let x=zero[0]%d;x<w;x+=d){c.moveTo(x,0);c.lineTo(x,h)}
+    for(let y=zero[1]%d;y<h;y+=d){c.moveTo(0,y);c.lineTo(w,y)}
+    c.lineWidth=1;c.strokeStyle=factor===1?'#1c2935':'#121c26';c.stroke();
+  }
+  c.lineJoin='round';
+  const walls=scene.walls.map(points=>points.map(point));
+  c.beginPath();
+  for(const wall of walls){c.moveTo(...wall[0]);wall.forEach(p=>c.lineTo(...p));c.closePath()}
+  c.fillStyle='#26333f';c.fill('evenodd');
+  c.strokeStyle='#8294a4';c.lineWidth=1.6;c.stroke();
+  line(c,[...scene.center,scene.center[0]].map(point),'#718292a0',1.2,[6,6]);
+  const a=walls[0][0],b=walls[1][0];
+  line(c,[a,b],'#e7edf2',6);
+  line(c,[a,b],'#17202a',6,[4,4]);
+  drawTerrain(c,point,walls);
+  if(layers.past){
+    const past=rows.slice(0,index+1).map(q=>point(q.pose));
+    line(c,past,lime,2.8);
+    dot(c,...past[0],4,lime);
+  }
+  if(layers.scan){
+    const [x,y,t]=r.pose,[mx,my]=scene.mount;
+    const ox=x+mx*Math.cos(t)-my*Math.sin(t),oy=y+mx*Math.sin(t)+my*Math.cos(t);
+    const origin=point([ox,oy]);
+    r.beams.forEach((d,i)=>{
+      if(!Number.isFinite(d))return;
+      const angle=t+scene.angles[i],end=point([ox+d*Math.cos(angle),oy+d*Math.sin(angle)]);
+      if(i%4===0)line(c,[origin,end],'#c1a1ff3d',.8);
+      dot(c,...end,1.15,'#c4a3ffbd');
+    });
+  }
+  if(layers.plan && r.plan.length && r.valid){
+    const path=r.plan.map(point);
+    line(c,path,'#05161f',6);line(c,path,cyan,3.5);
+    for(const k of horizons){dot(c,...path[k],4.5,cyan);dot(c,...path[k],2,'#0b1d29')}
+  }
+  if(layers.future && future.length>1){
+    const path=future.map(point);
+    line(c,path,gold,2.4,[5,4]);dot(c,...path[path.length-1],3.4,gold);
+  }
+  if(r.end==='collision' && r.pose_next.every(Number.isFinite)){
+    const [x,y]=point(r.pose_next);
+    for(const dir of [-1,1])line(c,[[x-7,y+7*dir],[x+7,y-7*dir]],red,3);
+  }
+  vehicle(c,r,scale,point,rotation);
+  c.fillStyle='#a2b1c0';c.font='11px Consolas,monospace';
+  c.fillText(+grid.toFixed(4)+' m',18,h-29);
+  line(c,[[18,h-23],[18,h-18],[18+spacing,h-18],[18+spacing,h-23]],'#a2b1c0',1.4);
+}
+function graph(id,channel){
+  const {c,w,h}=surface(id), scale=channel?deg:1;
+  const actual=rows.map(r=>r.x[7+channel]*scale);
+  const target=rows.map(r=>r.ok?r.u[channel]*scale:NaN);
+  const executed=rows.map(r=>r.u_exec[channel]*scale);
+  let [min,max]=bounds([0,...actual,...target,...executed]);
+  const extent=Math.max(.1,max-min);
+  min-=extent*.06;max+=extent*.06;
+  const x=i=>34+(w-42)*i/Math.max(1,rows.length-1);
+  const y=v=>8+(h-27)*(max-v)/(max-min);
+  c.font='10px Consolas, monospace';c.fillStyle='#95a6b8';
+  c.textAlign='right';
+  for(const v of [max,(min+max)/2,min]){
+    line(c,[[34,y(v)],[w-8,y(v)]],'#2b3540',1);
+    c.fillText(fmt(v,channel?0:1),28,y(v)+3);
+  }
+  c.textAlign='left';c.fillText('0 s',34,h-2);
+  c.textAlign='right';c.fillText(fmt(rows[rows.length-1].t)+' s',w-8,h-2);
+  function trace(a,color,dash=[]){
+    const path=a.map((v,i)=>[x(i),y(v)]).filter(p=>Number.isFinite(p[1]));
+    line(c,path,color,1.8,dash);
+  }
+  trace(actual,lime);
+  if(noisy)trace(executed,purple);
+  trace(target,cyan,[5,3]);
+  line(c,[[x(index),4],[x(index),h-16]],'#e4ecf590',1);
+  dot(c,x(index),y(actual[index]),3.4,lime);
+  if(Number.isFinite(target[index]))dot(c,x(index),y(target[index]),2.6,cyan);
+}
+function render(){
+  if(!rows.length)return;
+  const r=rows[index], last=rows[rows.length-1],future=realized(r);
+  $('mode').textContent=live?(latest?'LIVE':'REVIEW'):'REPLAY';
+  $('jump').hidden=!live||latest;
+  $('status').textContent=r.valid?'풀이 성공':(labels[r.end]||'제외');
+  $('status').style.color=r.valid?lime:red;
+  $('status').title=r.status;
+  $('step').textContent='STEP '+r.step+' / '+last.step+'  ·  N '+scene.n+'  ·  '+Number(fmt(scene.n*scene.dt,3))+' s';
+  $('distance').textContent=fmt(r.x[0]-rows[0].x[0])+' m  /  '+fmt(scene.length)+' m 트랙';
+  $('clock').innerHTML=fmt(r.t,3)+'<span> / '+fmt(last.t+scene.dt,3)+' s</span>';
+  $('seek').max=rows.length-1;$('seek').value=index;
+  $('prev').disabled=index===0;$('next').disabled=index===rows.length-1;
+  $('vx').textContent=fmt(r.x[3]);$('yaw').textContent=fmt(r.x[5]*deg,1);
+  $('slip').textContent=fmt(r.slip_angle*deg);$('latency').textContent=fmt(r.solve_ms,1);
+  $('ws').textContent=fmt(r.x[7]);$('delta').textContent=fmt(r.x[8]*deg,1);
+  $('refV').textContent=r.ok?fmt(r.u[0]):'—';$('refD').textContent=r.ok?fmt(r.u[1]*deg,1):'—';
+  $('summary').textContent=scene.file+'   ·   유효 '+rows.valid+' / '+rows.length+' 샘플   ·   Δt '+fmt(scene.dt*1000,0)+' ms';
+  const running=playing||latest;
+  $('play').setAttribute('aria-label',running?'일시정지':'재생');
+  $('play').innerHTML='<svg viewBox="0 0 16 16"><path d="'+(running?'M3 2h4v12H3zm6 0h4v12H9z':'M4 1l11 7L4 15z')+'"/></svg>';
+  horizons.forEach((k,i)=>{
+    const el=$('errors').children[i],p=r.plan[k],q=future[k];
+    const cm=p&&q?100*Math.hypot(p[0]-q[0],p[1]-q[1]):NaN;
+    el.querySelector('strong').textContent=isFinite(cm)?fmt(cm,1)+' cm':'—';
+    el.title=isFinite(cm)?'막대 전체 길이는 30 cm':'이 시점까지 유효한 후속 기록이 없습니다';
+    el.querySelector('.bar div').style.width=(isFinite(cm)?Math.min(100,cm/30*100):0)+'%';
+  });
+  drawMap(r,future);graph('speed',0);graph('steer',1);
+}
+function seek(i){
+  latest=playing=false;
+  index=Math.max(0,Math.min(rows.length-1,i));
+  render();
+}
+function tick(t){
+  if(!playing)return;
+  const i=startIndex+Math.floor((t-startTime)*Number($('rate').value)/(1000*scene.dt));
+  if(i>=rows.length){seek(rows.length-1);return}
+  if(index!==i){index=i;render()}
+  requestAnimationFrame(tick);
+}
+function toggle(){
+  if(!rows.length)return;
+  if(playing||latest){seek(index);return}
+  if(index===rows.length-1)index=0;
+  startTime=performance.now();startIndex=index;playing=true;
+  render();requestAnimationFrame(tick);
+}
+$('play').onclick=toggle;
+$('prev').onclick=()=>seek(index-1);$('next').onclick=()=>seek(index+1);
+$('seek').oninput=e=>seek(+e.target.value);
+$('rate').onchange=()=>{startTime=performance.now();startIndex=index};
+$('ep').onchange=e=>{playing=latest=false;select(episodes.get(+e.target.value),0)};
+$('jump').onclick=()=>{playing=false;latest=true;const last=frames[frames.length-1];select(episodes.get(last.ep),last.step)};
+$('layers').onclick=e=>{
+  const b=e.target.closest('button');
+  if(b){const k=b.dataset.layer;layers[k]=!layers[k];b.setAttribute('aria-pressed',layers[k]);render()}
+};
+for(const id of ['speed','steer'])$(id).onclick=e=>seek(Math.round((e.offsetX-34)/($(id).clientWidth-42)*(rows.length-1)));
+function view(tracking,z){
+  follow=tracking;zoom=z;$('follow').setAttribute('aria-pressed',tracking);render();
+}
+$('fit').onclick=()=>view(false,1);
+$('follow').onclick=()=>view(!follow,follow?1:2);
+$('plus').onclick=()=>view(true,Math.min(8,zoom*1.4));
+$('minus').onclick=()=>view(zoom/1.4>1,Math.max(1,zoom/1.4));
+window.onkeydown=e=>{
+  if(e.target.tagName==='SELECT'||!rows.length)return;
+  if(e.code==='Space')toggle();
+  else if(e.code==='Home')seek(0);
+  else if(e.code==='End')seek(rows.length-1);
+  else if(e.code==='ArrowLeft')seek(index-1);
+  else if(e.code==='ArrowRight')seek(index+1);
+  else return;
+  e.preventDefault();
+};
+window.onresize=render;
+if(live){
+  const stream=new EventSource('events');
+  stream.onmessage=e=>{const row=JSON.parse(e.data);frames.push(row);record(row)};
+  function closeStream(failed){
+    stream.close();live=latest=false;
+    if(index===rows.length-1&&!playing)index=0;
+    render();
+    if(failed)$('mode').textContent='연결 종료';
+  }
+  stream.addEventListener('finished',()=>closeStream(false));
+  stream.onerror=()=>closeStream(true);
+}else{
+  frames.forEach(record);
+  const first=episodes.get(frames[0].ep);
+  select(first,0);
+}
+</script>
+</body>
+</html>

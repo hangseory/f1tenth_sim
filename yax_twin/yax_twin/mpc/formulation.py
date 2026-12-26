@@ -172,7 +172,7 @@ def stage_params(form, track, x0, s_pred, p_dyn=None, N=None):
     cols = [car_p, kap[:, None]]
     if form.n_bound_params:
         if cfg['track_bounds'] == 'walls':
-            lo, hi = track.bounds_at(np.asarray(s_pred), cfg['wall_margin'])
+            lo, hi = track.planning_bounds(np.asarray(s_pred), cfg['wall_margin'])
         else:
             w = cfg['track_width_fixed']
             lo, hi = np.full(N + 1, -w), np.full(N + 1, w)

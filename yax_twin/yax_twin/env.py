@@ -18,8 +18,8 @@ env — Gymnasium 환경 (teacher RL 용 + E2E 학생 관측).
 ■ 보상 (기본)  Δs (진행 m)  − c_n·n²·dt  − c_du·|Δa|²  − 충돌 crash_penalty
   MPC 비용의 '−s + 정규항' 을 RL 식으로 옮긴 것. 정규항 가중은 reward_cfg 로 바꾼다.
 
-■ 종료  차체가 벽에 닿음 (n 이 벽 − crash_margin 밖, 기본 차량 반폭), 역주행 (|mu| > 1.6), 시간 초과
-        테이프 차선 (벽 아님) 에서 '무게중심이 차선 밖' 으로 보려면 crash_margin=0.0
+■ 종료  생성 맵은 차체 직사각형과 벽·장애물 접촉, 기존 트랙은 n이 벽 − crash_margin 밖이면 충돌.
+        역주행 (|mu| > 1.6), 시간 초과도 종료 조건이다.
 
 ■ 도메인 랜덤화 (domain_rand=True)  마찰·질량·I_z·타이어 D·서보 지연·조향 배율을 매 reset 마다 흔든다.
   실차 동정값에 기대는 정도를 줄이고 sim2real 을 견디게 하는 용도. 범위는 RAND_DEFAULT.
@@ -34,6 +34,7 @@ except ImportError:          # gymnasium 없이도 import 는 되게
     gym = spaces = None
     _Base = object
 
+from .collision import BodyCollision
 from .lidar import Lidar
 from .params import load_car
 from .sim import Plant
@@ -69,6 +70,8 @@ class YaxRaceEnv(_Base):
         self.start = start
         self.crash_margin = (self.base_car.raw['geometry']['vehicle_width'] / 2
                              if crash_margin is None else crash_margin)
+        self.body_collision = (BodyCollision(self.track, self.base_car, self.crash_margin)
+                               if getattr(self.track, 'map_info', None) is not None else None)
         self.rc = dict(c_n=0.0, c_du=0.05, crash_penalty=10.0)
         self.rc.update(reward_cfg or {})
         self.rng = np.random.default_rng(seed)
@@ -121,7 +124,11 @@ class YaxRaceEnv(_Base):
         else:
             self._make_plant(self.base_car, 1.0)
         options = options or {}
-        s0 = options.get('s', self.rng.uniform(0, self.track.length) if self.start == 'random' else 0.0)
+        s0 = 0.0
+        if self.start == 'random':
+            s0 = (self.rng.choice(self.track.start_s) if self.body_collision is not None
+                  else self.rng.uniform(0, self.track.length))
+        s0 = options.get('s', s0)
         v0 = options.get('vx', self.rng.uniform(0.3, 1.0) if self.start == 'random' else 0.5)
         self.plant.reset(s=s0, vx=v0, n=options.get('n', 0.0), mu=options.get('mu', 0.0))
         self.steps = 0
@@ -142,8 +149,13 @@ class YaxRaceEnv(_Base):
         x = self.plant.step(self.action_to_u(a))
         self.steps += 1
         ds = x[0] - s_before
-        lo, hi = self.track.bounds_at(x[0], self.crash_margin)
-        crashed = bool(x[1] < lo or x[1] > hi or abs(x[2]) > 1.6 or not np.all(np.isfinite(x)))
+        crashed = bool(abs(x[2]) > 1.6 or not np.all(np.isfinite(x)))
+        if not crashed:
+            if self.body_collision is not None:
+                crashed = self.body_collision.intersects(self.plant.pose())
+            else:
+                lo, hi = self.track.bounds_at(x[0], self.crash_margin)
+                crashed = bool(x[1] < lo or x[1] > hi)
         r = ds - self.rc['c_n'] * x[1] ** 2 * self.dt - self.rc['c_du'] * float(np.sum((a - self.prev_a) ** 2))
         if crashed:
             r -= self.rc['crash_penalty']

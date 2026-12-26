@@ -25,14 +25,23 @@ class Track:
 
     def __init__(self, path):
         d = np.genfromtxt(path, delimiter=',', names=True)
-        self.s, self.x, self.y = d['s'], d['x'], d['y']
-        self.heading, self.kappa = d['heading'], d['curvature']
         # 지점별 벽 폭 (MPCC 경계). maptrack --walls 가 쓴다. 없으면 track_width 의 반씩.
-        self.has_walls = 'w_left' in d.dtype.names
-        if self.has_walls:
-            self.w_left, self.w_right = d['w_left'], d['w_right']
-        else:
-            self.w_left = self.w_right = d['track_width'] / 2.0
+        walls = 'w_left' in d.dtype.names
+        left, right = (d['w_left'], d['w_right']) if walls else (d['track_width'] / 2.0,) * 2
+        self._init_geometry(d['s'], d['x'], d['y'], d['heading'], d['curvature'], left, right)
+        self.has_walls = walls
+
+    @classmethod
+    def from_arrays(cls, s, x, y, heading, kappa, w_left, w_right):
+        track = cls.__new__(cls)
+        track._init_geometry(s, x, y, heading, kappa, w_left, w_right)
+        return track
+
+    def _init_geometry(self, s, x, y, heading, kappa, w_left, w_right):
+        self.s, self.x, self.y = s, x, y
+        self.heading, self.kappa = heading, kappa
+        self.w_left, self.w_right = w_left, w_right
+        self.has_walls = True
         close = math.hypot(self.x[0] - self.x[-1], self.y[0] - self.y[-1])
         self.length = float(self.s[-1] + close)
         if close < 1e-6:    # 저자 전처리는 끝점을 시작점과 겹쳐 둔다
@@ -40,6 +49,11 @@ class Track:
             self.heading, self.kappa = self.heading[:-1], self.kappa[:-1]
             self.w_left, self.w_right = self.w_left[:-1], self.w_right[:-1]
         self.n = len(self.s)
+        self.map_info = None
+        self.obstacles = []
+        self.bumps = np.zeros((self.n, 2))
+        self.plan_left, self.plan_right = self.w_left, self.w_right
+        self.start_s = self.s
         self.last = None
         self.s_cont = None
 
@@ -49,10 +63,17 @@ class Track:
 
     def bounds_at(self, s, margin):
         """n 의 [하한, 상한] = [-(오른쪽 폭 - margin), 왼쪽 폭 - margin]. n 은 왼쪽 +."""
+        return self._bounds(s, margin, self.w_left, self.w_right)
+
+    def planning_bounds(self, s, margin):
+        """독립 장애물을 우회하는 단일 통로. 센서와 충돌 판정에는 물리 벽만 쓴다."""
+        return self._bounds(s, margin, self.plan_left, self.plan_right)
+
+    def _bounds(self, s, margin, left, right):
         q = np.mod(s, self.length)
         S = np.r_[self.s, self.length]
-        wl = np.interp(q, S, np.r_[self.w_left, self.w_left[0]])
-        wr = np.interp(q, S, np.r_[self.w_right, self.w_right[0]])
+        wl = np.interp(q, S, np.r_[left, left[0]])
+        wr = np.interp(q, S, np.r_[right, right[0]])
         return -(wr - margin), wl - margin
 
     def bounds_asym(self, s, margin, inner=None, outer=None, k_full=1.0):
@@ -123,8 +144,11 @@ class Track:
     # ── 추가 (yax_twin) ──────────────────────────────────────────────────
     @classmethod
     def load(cls, name_or_path):
-        """'o_track' 같은 이름이나 csv 경로."""
+        """'o_track' 같은 이름, CSV 또는 맵 형상이 들어 있는 NPZ 경로."""
         if os.path.exists(name_or_path):
+            if str(name_or_path).lower().endswith('.npz'):
+                from .random_map import load_map
+                return load_map(name_or_path)
             return cls(name_or_path)
         p = os.path.join(TRACK_DIR, f'prep_{name_or_path}.csv')
         if not os.path.exists(p):
