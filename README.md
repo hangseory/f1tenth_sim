@@ -4,7 +4,9 @@
 
 젯슨에서 처음 이어서 작업한다면 [Codex 인수인계 및 장비 없이 하는 점검](jetson/HANDOFF.md)부터 시작한다.
 
-[차량 제원](yax_twin/yax_twin/config/car.yaml)을 시뮬레이터와 젯슨 수집기가 공유한다. 젯슨은 기존 차량 구동 프로그램을 그대로 사용한다. 이 저장소의 수집기는 ROS 2 토픽을 구독해 CSV를 만들며 구동 명령, /odom, 위치 추정 TF를 발행하지 않는다. 모션캡처가 끊겨도 수집기가 차를 정지시키지 않는다. 정지 기능은 기존 구동 프로그램에서 확인한다.
+시뮬레이터는 기본으로 [우리 1호차 모델](yax_twin/yax_twin/config/car1.yaml)을 사용한다. 젯슨 수집기와 동정 절차는 [기준 제원](yax_twin/yax_twin/config/car.yaml)을 읽는다.
+
+젯슨은 기존 차량 구동 프로그램을 그대로 사용한다. 이 저장소의 수집기는 ROS 2 토픽을 구독해 CSV를 만들며 구동 명령, /odom, 위치 추정 TF를 발행하지 않는다. 모션캡처가 끊겨도 수집기가 차를 정지시키지 않는다. 정지 기능은 기존 구동 프로그램에서 확인한다.
 
 [mlcs_mpc](https://github.com/jjujjujjuny/mlcs_mpc/tree/ac1e573fde413aa6df68d885ee5e867e7b07bda8)의 모션캡처 및 로깅 모듈을 [발췌·수정](jetson/mlcs/NOTICE.md)했다. 상대 팀 저장소를 따로 받을 필요가 없다. 이식 범위는 마커 보정, 추적 품질 검사, 속도 추정, 수동 주행 기록과 동정 전처리까지다. 실차 주행 제어와 HyperMPC 학습은 포함하지 않는다.
 
@@ -71,7 +73,7 @@ python3 -m jetson prepare ~/f1tenth_sysid/drive_YYYYMMDD_HHMMSS_ffffff.csv
 
 ## 시뮬레이터
 
-[시뮬레이션 실행법](yax_twin/README.md) · [차량 제원](yax_twin/yax_twin/config/car.yaml)
+[시뮬레이션 실행법](yax_twin/README.md) · [기본 차량 제원](yax_twin/yax_twin/config/car1.yaml)
 
 | 항목 | 현재 값 |
 |---|---|
@@ -82,6 +84,8 @@ python3 -m jetson prepare ~/f1tenth_sysid/drive_YYYYMMDD_HHMMSS_ffffff.csv
 | UST-10LX | 뒤축에서 전방 270 mm, 중앙, 지면 높이 155 mm |
 | 타이어 | 폭 43.18 mm, 외경 105 mm, 하중 반경 56 mm (재측정 필요) |
 
-앞뒤 하중 측정 합계가 총질량보다 39 g 작아 비율로 무게중심을 추정했다. 마커·배터리 배치가 바뀌면 다시 측정한다. 마찰, 타이어, 관성, 조향 응답, VESC 응답과 신경망은 mlcs_mpc 차량(모캡 토픽 `/car/pose`)에서 동정한 값이며 1호차(`car1`) 값이 아니다. 1호차 값은 동정 후 `car1.yaml`로 따로 들어간다. 우리 차의 실주행 검증은 아직 진행하지 않았다.
+앞뒤 하중 측정 합계가 총질량보다 39 g 작아 비율로 무게중심을 추정했다. 마커·배터리 배치가 바뀌면 다시 측정한다.
+
+`car1.yaml`은 1호차의 모션캡처 주행 기록으로 관성, 타이어 계수, 조향과 구동 응답 등을 추정한 모델이다. 마찰계수, MPC 가중치와 HyperPM 신경망은 기존 기준값을 유지한다. 기존 모델과 비교할 때는 `YAX_CAR=car`를 지정한다.
 
 테스트는 저장소 루트에서 `python3 -m pytest -s -q jetson/tests yax_twin/tests`로 실행한다.

@@ -1,7 +1,7 @@
 # yax_twin — 우리 차량용 F1TENTH 시뮬레이터
 
 기본 차량은 2.750 kg, 휠베이스 0.320 m, 전폭 0.280 m다. 실차 기록은 [저장소 안내](../README.md)를 참고한다.
-아래 원본 실험 수치와 동정 계수는 mlcs_mpc 차량(모캡 토픽 `/car/pose`)의 기록이다. 우리 1호차(`car1`)의 값은 [SysID 절차](../jetson/SYSID.md)로 구해 `config/car1.yaml`에 넣는다. 적용한 뒤에는 `YAX_CAR=car1`을 앞에 붙여 실행하거나 `load_car('car1')`을 쓴다. 지정하지 않으면 `car.yaml`이다.
+`load_car()`는 기본으로 [1호차 모델](yax_twin/config/car1.yaml)을 읽는다. [SysID 절차](../jetson/SYSID.md)로 이 모델을 갱신할 수 있다. 기존 모델은 `YAX_CAR=car` 또는 `load_car('car')`로 선택한다. 함수 인자가 환경변수보다 우선한다. 아래 원본 실험 수치는 mlcs_mpc 차량(모캡 토픽 `/car/pose`)의 기록이다.
 
 실차 HyperMPC 스택(`jjujjujjuny/mlcs_mpc` @ `3548bcc`)에서 **차량 ODE·동정 파라미터·MPC 정식화**만 뽑아 ROS 없이 돌게 만든 패키지.
 목적: 트윈에서 teacher(MPC / RL)를 만들고 → teacher 주행 데이터로 E2E student 학습.
@@ -17,9 +17,10 @@ python3 examples/run_mpc_lap.py --track o_track --out lap.png
 
 | 파일 | 내용 |
 |---|---|
-| `yax_twin/config/car.yaml` | **파라미터 전부 한 곳** — 기구·질량(실측), Pacejka 타이어(동정 H, Cx≤1, Dx×0.45), 조향 맵, 액추에이터 실측, OCP 가중치 |
+| `yax_twin/config/car1.yaml` | 기본 모델. 1호차 실측 제원과 모션캡처 주행 기록으로 추정한 동역학·조향·구동 응답 |
+| `yax_twin/config/car.yaml` | 동정 및 비교용 기준 모델. 1호차 제원과 mlcs_mpc 차량의 동역학 |
 | `yax_twin/dynamics.py` | ODE. numpy·CasADi 공용 한 식. 9상태 Frenet(OCP와 동일) / 8상태 전역 좌표 |
-| `yax_twin/sim.py` | `Plant` — RK4 16 하위스텝. `actuator='mpc'`(MPC가 믿는 1차 지연) / `'measured'`(서보 지연 0.05 s + 2.2 rad/s 상한, 바퀴 VESC 11-30 τ 0.15·±8 m/s²·속도 ×1.04) |
+| `yax_twin/sim.py` | `Plant` — RK4 16 하위스텝. `actuator='mpc'`(MPC의 1차 지연 모델) / `'measured'`(선택한 차량 설정의 조향 및 구동 응답) |
 | `yax_twin/mpc/formulation.py` | OCP 비용·정규항·제약 (CasADi 식, 솔버 무관) |
 | `yax_twin/mpc/ipopt_mpc.py` | 위 식을 IPOPT로 푸는 참조 MPC (teacher / 데이터 생성용, 스텝당 ~0.35 s) |
 | `yax_twin/env.py` | Gymnasium `YaxRace-v0`. 관측 `state`(teacher) / `lidar`(student) / `both`, 도메인 랜덤화 |

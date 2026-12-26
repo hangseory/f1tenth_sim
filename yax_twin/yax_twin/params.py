@@ -1,8 +1,8 @@
 """
-params — config/car.yaml 을 읽어 차량 파라미터 객체로.
+params — 차량 설정 YAML을 읽어 차량 파라미터 객체로.
 
     from yax_twin import load_car
-    car = load_car()                 # 패키지 기본 car.yaml
+    car = load_car()                 # 패키지 기본 car1.yaml
     car.p_dyn                        # (30,) 동역학 파라미터 벡터 (dynamics.py 순서)
     car.with_overrides(friction=0.6) # 도메인 랜덤화 등에 쓰는 복사본
 """
@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import yaml
 
-DEFAULT_YAML = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config', 'car.yaml')
+DEFAULT_YAML = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config', 'car1.yaml')
 
 # p[0:30] 이름 — 저자 casadi_car_model_naive.py 와 같은 순서
 VEHICLE_KEYS = ['I_z', 'lr', 'Cd0', 'Cd2', 'Cd1', 'I_e', 'K_fi', 'b1', 'b0', 'R']
@@ -103,7 +103,7 @@ class Car:
 
 
 def load_car(path=None):
-    """path: yaml 경로 또는 config/ 안의 이름('car1'). 생략하면 환경변수 YAX_CAR, 그것도 없으면 car.yaml."""
+    """YAML 경로나 config/ 안의 이름을 받는다. 생략하면 YAX_CAR, 기본값은 car1.yaml이다."""
     path = path or os.environ.get('YAX_CAR') or DEFAULT_YAML
     if not os.path.splitext(path)[1]:
         path = os.path.join(os.path.dirname(DEFAULT_YAML), path + '.yaml')

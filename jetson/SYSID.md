@@ -1,6 +1,6 @@
 # 1호차(car1) SysID 절차
 
-1호차의 주행 기록으로 시뮬레이터 차량 값을 만든다. 결과는 `yax_twin/yax_twin/config/car1.yaml`에 들어가고, 지금 쓰는 `car.yaml`은 바뀌지 않는다.
+1호차의 주행 기록으로 시뮬레이터 차량 값을 만든다. 결과를 적용하면 시뮬레이터 기본 모델인 `yax_twin/yax_twin/config/car1.yaml`이 갱신된다. 동정 기준 파일인 `car.yaml`은 유지한다.
 
 `car.yaml`의 타이어, 관성, 조향, 구동계 값은 mlcs_mpc 차량(모캡 강체 `car`)의 것이다. 1호차는 모캡 강체 `car1`이다.
 
@@ -60,11 +60,11 @@ ssh -t -L 8770:127.0.0.1:8770 jetson@<젯슨 IP> f1tenth_sim/jetson/panel.sh
 
 보고서는 검증 기록에서 1초 뒤를 예측한 오차를 기존 값과 비교한다. 손실이 줄지 않으면 적용이 거부된다. "사전값에 가까운 계수"로 나온 항목은 1호차 데이터로 정해지지 않은 값이다. 횡마찰은 타이어 D와 곱으로만 정해지므로, 따로 재지 않으면 0.41로 고정한다.
 
-적용 후에는 차량 이름을 지정해 시뮬레이터를 돌린다.
+적용 후에는 시뮬레이터를 다시 시작하면 기본으로 1호차 모델을 읽는다. 다른 모델을 지정해 두었다면 먼저 `unset YAX_CAR`를 실행한다.
 
 ```bash
 cd yax_twin
-YAX_CAR=car1 python3 examples/run_mpc_lap.py --track o_track --out lap.png
+python3 examples/run_mpc_lap.py --track o_track --out lap.png
 ```
 
 HyperPM 신경망과 MPC 가중치는 mlcs_mpc 차량 기준 그대로다. 이 절차는 차량 모델만 바꾼다.

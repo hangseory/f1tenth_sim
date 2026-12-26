@@ -9,6 +9,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from yax_twin import load_car, Plant, Track, available_tracks, dynamics as D  # noqa: E402
 
 
+def test_car_selection(monkeypatch):
+    monkeypatch.delenv('YAX_CAR', raising=False)
+    car1 = load_car('car1')
+    baseline = load_car('car')
+    assert load_car().raw == car1.raw
+    monkeypatch.setenv('YAX_CAR', 'car')
+    assert load_car().raw == baseline.raw
+    assert load_car('car1').raw == car1.raw
+
+
 def test_params_loaded():
     car = load_car()
     assert car.p_dyn.shape == (30,)
@@ -50,8 +60,8 @@ def test_steady_circle_close_to_kinematic():
 
 @pytest.mark.parametrize('actuator', ['mpc', 'measured'])
 def test_lap_from_rest(actuator):
-    car = load_car()
     # Preserve the original 330 mm YAX feedback regression with its original geometry.
+    car = load_car('car')
     car = car.with_overrides(mass=3.284, lr=0.1537, **{'geometry.wheelbase': 0.33,
                              'geometry.lf': 0.1763, 'geometry.lr': 0.1537})
     tr = Track.load('o_track')
@@ -66,18 +76,20 @@ def test_lap_from_rest(actuator):
 
 
 @pytest.mark.parametrize('actuator', ['mpc', 'measured'])
-def test_our_car_clearance(actuator):
+@pytest.mark.parametrize('model, speed', [('car', 2.0), ('car1', 1.6)])
+def test_our_car_clearance(actuator, model, speed):
     from yax_twin.env import YaxRaceEnv
-    env = YaxRaceEnv(start='fixed', actuator=actuator, obs='lidar')
+    env = YaxRaceEnv(car=load_car(model), start='fixed', actuator=actuator, obs='lidar')
     env.reset(options={'s': 0.0, 'vx': 0.0})
     assert env.crash_margin == 0.14
     assert env.lidar.mount_x == pytest.approx(0.11384)
     pl, tr = env.plant, env.track
     x = pl.x
-    # One wheelbase of preview, feedback tuned for the shorter vehicle.
+    # This simple feedback law runs wide at 2 m/s with car1's fitted tyres.
+    # Keep the baseline run at 2 m/s and the same clearance for both cars.
     for _ in range(260):
         k = tr.kappa_at(x[0] + pl.L)
-        x = pl.step([2.0, np.arctan(pl.L * k) - x[1] - x[2]])
+        x = pl.step([speed, np.arctan(pl.L * k) - x[1] - x[2]])
         lo, hi = tr.bounds_at(x[0], env.crash_margin)
         assert np.all(np.isfinite(x)) and lo < x[1] < hi
     assert x[0] > tr.length

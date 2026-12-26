@@ -75,7 +75,7 @@ class Formulation:
 
 
 def default_cfg(car):
-    """car.yaml 의 ocp 섹션 + 액추에이터 시정수 (MPC 모델)."""
+    """선택한 차량의 ocp 섹션 + 액추에이터 시정수 (MPC 모델)."""
     c = dict(car.ocp)
     a = car.actuators['mpc']
     c['steering_tau'] = a['steering_tau']
